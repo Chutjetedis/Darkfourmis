@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         boite-a-outils.user.js
-// @namespace    fourmizzz-boite-a-outils
+// @namespace    fourmizzz-boite-a-outils.js
 // @version      1.2.1
 // @description  Tous mes outils Fourmizzz en un seul script.
 // @match        *://*.fourmizzz.fr/*
