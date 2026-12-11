@@ -4,8 +4,8 @@
 // @version      1.2.1
 // @description  Tous mes outils Fourmizzz en un seul script.
 // @match        *://*.fourmizzz.fr/*
-// @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite%20%C3%A0%20outils
-// @downloadURL  https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite%20%C3%A0%20outils
+// @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-a-outils.user.js
+// @downloadURL  https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-a-outils.user.js
 // @run-at       document-end
 // @noframes
 // @grant        none
