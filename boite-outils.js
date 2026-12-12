@@ -2148,49 +2148,54 @@ lancer('MENU', function () {
 
   function ajouterBouton() {
     const ul = document.getElementById('menu_horizontal');
-    if (!ul || document.getElementById('boutonBoiteOutils')) return;
-    const li = document.createElement('li');
-    li.style.cssText = 'width:auto;float:left;flex:0 0 auto';
-    const a = document.createElement('a');
-    a.id = 'boutonBoiteOutils';
-    a.href = '#';
-    const span = document.createElement('span');
-    span.style.background = 'url("' + ICONE + '") center / contain no-repeat';
-    a.append(span, ' Outils');
-    a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); basculer(); });
-    li.appendChild(a);
+    if (!ul) return;
 
-    const items = [...ul.children];
-    const isCompteItem = (el) => {
-      const txt = (el.textContent || '').trim();
-      if (/compte/i.test(txt)) return true;
-      const hrefs = [...el.querySelectorAll('a[href]')].map((x) => x.getAttribute('href') || '');
-      if (hrefs.some((h) => /compte/i.test(h))) return true;
-      // Sur mobile, l'icône compte est souvent un lien sans texte ou une icône profil/étoile à droite
-      const a = el.querySelector('a');
-      if (a && !txt && !el.querySelector('img[src*="aide" i]')) {
-        const cls = (el.className + ' ' + a.className + ' ' + (a.getAttribute('href') || '')).toLowerCase();
-        if (/profil|user|account|membre|perso/i.test(cls)) return true;
-      }
-      return false;
-    };
-    const aideIdx = items.findIndex((el) => {
-      const txt = (el.textContent || '').toLowerCase();
-      const hrefs = [...el.querySelectorAll('a[href]')].map((x) => (x.getAttribute('href') || '').toLowerCase());
-      return txt.includes('aide') || hrefs.some((h) => h.includes('aide') || h.includes('faq') || h.includes('regle'));
-    });
-    const compteIdx = items.findIndex(isCompteItem);
+    // On cherche d'abord le lien "Aide" directement dans #menu_horizontal (peu importe sa structure : li, div, a, etc.)
+    const liens = [...ul.querySelectorAll('a')];
+    const aideA = liens.find((el) => /aide/i.test((el.textContent || '') + ' ' + (el.getAttribute('href') || '') + ' ' + (el.getAttribute('title') || '')));
+    // L'item direct sous #menu_horizontal qui contient "Aide"
+    let aideItem = aideA;
+    while (aideItem && aideItem.parentElement !== ul) aideItem = aideItem.parentElement;
 
-    if (aideIdx !== -1) {
-      const aideLi = items[aideIdx];
-      if (aideLi.nextSibling) {
-        ul.insertBefore(li, aideLi.nextSibling);
-      } else {
-        ul.appendChild(li);
+    let li = document.getElementById('boutonBoiteOutils')?.closest('li') || document.getElementById('boutonBoiteOutils');
+    if (!li) {
+      const tag = aideItem ? aideItem.tagName.toLowerCase() : 'li';
+      li = document.createElement(tag === 'a' ? 'span' : tag);
+      // Copie la classe de l'item Aide pour hériter exactement du layout mobile/desktop du jeu (width, flex, float, height...)
+      if (aideItem && aideItem.className) li.className = aideItem.className;
+      const a = document.createElement('a');
+      a.id = 'boutonBoiteOutils';
+      a.href = '#';
+      if (aideA && aideA.className) a.className = aideA.className;
+      const span = document.createElement('span');
+      span.style.cssText = 'display:inline-block;background:url("' + ICONE + '") center / contain no-repeat;';
+      if (aideA) {
+        const aideSpan = aideA.querySelector('span, img');
+        if (aideSpan) {
+          const cs = getComputedStyle(aideSpan);
+          if (cs.width && cs.width !== '0px') span.style.width = cs.width;
+          if (cs.height && cs.height !== '0px') span.style.height = cs.height;
+          if (cs.display && cs.display !== 'inline') span.style.display = cs.display;
+          if (cs.margin) span.style.margin = cs.margin;
+        }
       }
-    } else if (compteIdx !== -1) {
-      ul.insertBefore(li, items[compteIdx]);
-    } else {
+      a.append(span, document.createTextNode('Outils'));
+      a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); basculer(); });
+      li.appendChild(a);
+    }
+
+    // Repositionnement systématique si le jeu a réorganisé #menu_horizontal
+    if (aideItem && aideItem.parentElement === ul) {
+      if (aideItem.nextElementSibling !== li) {
+        ul.insertBefore(li, aideItem.nextElementSibling);
+      }
+    } else if (ul.children.length >= 2) {
+      // Secours : avant le dernier élément (l'icône de compte tout à droite)
+      const dernier = ul.lastElementChild;
+      if (dernier !== li && dernier.previousElementSibling !== li) {
+        ul.insertBefore(li, dernier);
+      }
+    } else if (!li.parentElement) {
       ul.appendChild(li);
     }
   }
