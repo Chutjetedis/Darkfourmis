@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.3.4
+// @version      1.3.5
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, menu Outils.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.3.4)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.3.5)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -2117,6 +2117,7 @@ lancer('MENU', function () {
 
   const VERSION = '1.3.4';   // à garder identique à @version (sert quand le script tourne sans Loader)
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
+  const URL_API_COMMITS = 'https://api.github.com/repos/Chutjetedis/Darkfourmis/commits/main';
   const CLE_CACHE_LOADER = 'fz_loader_boite:boite-outils.js';   // cache du Loader « Boîte à outils »
   const VALIDITE_LOADER = 2 * 60 * 1000;
 
@@ -2131,25 +2132,57 @@ lancer('MENU', function () {
     catch (e) { return null; }
   };
   const versionChargee = () => { const c = lireCacheLoader(); return (c && versionDe(c.source)) || VERSION; };
-  async function versionDistante() {
-    const r = await fetch(URL_SCRIPT + '?t=' + Date.now(), { cache: 'no-store' });
+  async function telechargerSourceDistante() {
+    const antiCache = '_cb=' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    try {
+      const apiRes = await fetch(URL_API_COMMITS + '?' + antiCache, { cache: 'no-store' });
+      if (apiRes.ok) {
+        const apiJson = await apiRes.json();
+        if (apiJson && apiJson.sha) {
+          const rawShaUrl = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/' + apiJson.sha + '/boite-outils.js?' + antiCache;
+          const rSha = await fetch(rawShaUrl, { cache: 'no-store' });
+          if (rSha.ok) return await rSha.text();
+        }
+      }
+    } catch (_) { /* repli sur raw.githubusercontent.com */ }
+    const sep = URL_SCRIPT.includes('?') ? '&' : '?';
+    const r = await fetch(URL_SCRIPT + sep + antiCache, { cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    const v = versionDe(await r.text());
+    return await r.text();
+  }
+  async function versionDistante() {
+    const v = versionDe(await telechargerSourceDistante());
     if (!v) throw new Error('version introuvable dans le fichier');
     return v;
   }
 
   /* ---------- Icône dans le bandeau ---------- */
-  const SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
-    "<path d='M22 20v-6a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v6' fill='none' stroke='#e9dcc0' stroke-width='5' stroke-linejoin='round'/>" +
-    "<rect x='6' y='20' width='52' height='34' rx='6' fill='#e9dcc0'/><rect x='6' y='34' width='52' height='4' fill='#7a6a45'/>" +
-    "<rect x='27' y='31' width='10' height='10' rx='2' fill='#7a6a45'/></svg>";
-  const ICONE = 'data:image/svg+xml,' + encodeURIComponent(SVG);
+  function couleurIconeMenu() {
+    const refSpan = document.querySelector('#menu_horizontal a:not(#boutonBoiteOutils) span');
+    if (!refSpan) return '#e9dcc0';
+    const cs = getComputedStyle(refSpan);
+    if (cs.color && cs.color !== 'rgba(0, 0, 0, 0)' && cs.color !== 'transparent') return cs.color;
+    const refA = refSpan.closest('a');
+    if (refA) {
+      const ca = getComputedStyle(refA).color;
+      if (ca && ca !== 'rgba(0, 0, 0, 0)' && ca !== 'transparent') return ca;
+    }
+    return '#e9dcc0';
+  }
+  function construireIconeDataUrl(coul) {
+    const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
+      "<path d='M22 20v-6a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v6' fill='none' stroke='" + coul + "' stroke-width='5' stroke-linejoin='round'/>" +
+      "<rect x='6' y='20' width='52' height='34' rx='6' fill='" + coul + "'/><rect x='6' y='34' width='52' height='4' fill='rgba(0,0,0,.35)'/>" +
+      "<rect x='27' y='31' width='10' height='10' rx='2' fill='rgba(0,0,0,.35)'/></svg>";
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+  }
 
   function ajouterBouton() {
     const ul = document.getElementById('menu_horizontal');
     if (!ul) return;
 
+    const coul = couleurIconeMenu();
+    const iconeUrl = construireIconeDataUrl(coul);
     const aideLi = document.getElementById('boutonAide')?.closest('li') || ul.lastElementChild;
     let li = document.getElementById('boutonBoiteOutils')?.closest('li');
     if (!li) {
@@ -2158,10 +2191,16 @@ lancer('MENU', function () {
       a.id = 'boutonBoiteOutils';
       a.href = '#';
       const span = document.createElement('span');
-      span.style.cssText = 'background:url("' + ICONE + '") center / contain no-repeat !important;';
+      span.style.cssText = 'background:url("' + iconeUrl + '") center / contain no-repeat !important;';
       a.append(span, document.createTextNode('Outils'));
       a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); basculer(); });
       li.appendChild(a);
+    } else {
+      const span = li.querySelector('a > span');
+      if (span && span.dataset.coul !== coul) {
+        span.dataset.coul = coul;
+        span.style.setProperty('background-image', 'url("' + iconeUrl + '")', 'important');
+      }
     }
 
     // Sur mobile, #menu_horizontal a une largeur calculée (6 items : 5 * 18% + 10% = 100%).
@@ -2329,12 +2368,22 @@ lancer('MENU', function () {
     }
   }
 
-  // Force le Loader à retélécharger : on rend son cache « périmé » (le code reste en secours si GitHub ne répond pas).
+  // Force le Loader à retélécharger et met à jour son cache immédiatement depuis la source fraîche (SHA ou anti-cache).
   async function forcer() {
     const bouton = $('forcer');
     bouton.disabled = true;
-    const v = await verifier();
-    if (!v) { bouton.disabled = false; return; }
+    statut('Téléchargement de la dernière version sur GitHub…');
+    let sourceFraiche, v;
+    try {
+      sourceFraiche = await telechargerSourceDistante();
+      v = versionDe(sourceFraiche);
+      if (!v) throw new Error('version introuvable dans le fichier');
+      $('vd').textContent = v;
+    } catch (e) {
+      statut('Vérification impossible : ' + e.message, true);
+      bouton.disabled = false;
+      return;
+    }
     const cache = lireCacheLoader();
     if (!cache) {
       statut('Aucun Loader détecté : la mise à jour passe par l\u2019extension Userscripts (version sur GitHub : ' + v + ').', true);
@@ -2342,15 +2391,16 @@ lancer('MENU', function () {
       return;
     }
     try {
-      cache.date = Date.now() - VALIDITE_LOADER - 5 * 60 * 1000;
+      cache.source = sourceFraiche;
+      cache.date = Date.now();
       localStorage.setItem(CLE_CACHE_LOADER, JSON.stringify(cache));
     } catch (e) {
-      statut('Impossible de préparer la mise à jour : ' + e.message, true);
+      statut('Impossible d\u2019écrire dans le cache du Loader : ' + e.message, true);
       bouton.disabled = false;
       return;
     }
-    statut('Mise à jour demandée au Loader (version ' + v + ') : rechargement…');
-    setTimeout(() => location.reload(), 700);
+    statut('Cache mis à jour (version ' + v + ') : rechargement…');
+    setTimeout(() => location.reload(), 400);
   }
 
   function ouvrir() {
