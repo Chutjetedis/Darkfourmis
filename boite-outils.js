@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.3.5
+// @version      1.3.6
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, menu Outils.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.0.0)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.3.4)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -47,7 +47,7 @@ const MODULES = [
     {nom: "ANALYSEUR-CHASSE", icone: "🔍", titre: "Analyseur de chasse", aide: "Bouton « Analyser la chasse »"},
     {nom: "SUJETS-MEMBRES", icone: "📋", titre: "Sujets par membre", aide: "Un sujet de forum par membre d'alliance"},
     {nom: "REPLACER-ARMEE", icone: "🛡️", titre: "Replacer l'armée", aide: "Antisonde sur la page Armée"},
-    {nom: "EXPORT-ARMEE", icone: "📤", titre: "Exporter l'armée", aide: "Export texte de l'armée"}
+    {nom: "EXPORT-ARMEE", icone: "📤", titre: "Exporter armée", aide: "Export texte de l'armée"}
 ];
 const CLE_MODULES = "fz_boite_modules";
 function lireDesactives() {
@@ -88,7 +88,7 @@ lancer('PREVISIONS', function () {
     const sur = (nom) => page.endsWith("/" + nom);
 
     /* ---------- Formats ---------- */
-    const nombre = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    const nombre = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
     function entier(texte) {
         const t = texte == null ? "" : String(texte);
         const chiffres = t.replace(/\D/g, "");
@@ -158,7 +158,7 @@ lancer('PREVISIONS', function () {
     function lireChasses(doc, maintenant) {
         const chasses = [];
         for (const c of doc.querySelectorAll('span[id^="chasse_"]')) {
-            const gain = /conquérir\s+([\d\s ]+)\s*cm/.exec(c.parentElement?.textContent || "");
+            const gain = /conquérir\s+([\d\s ]+)\s*cm/.exec(c.parentElement?.textContent || "");
             const s = secondesRestantes(doc, c.id);
             if (gain && s !== null) chasses.push({retour: maintenant + s * 1000, gain: entier(gain[1])});
         }
@@ -200,7 +200,7 @@ lancer('PREVISIONS', function () {
         const couts = lireCouts(doc);
         const cap = (nom) => {
             const ligne = couts.find((c) => c.nom === nom);
-            const m = /Capacité actuelle\s*:\s*([\d\s ]+)/.exec(ligne?.description?.textContent || "");
+            const m = /Capacité actuelle\s*:\s*([\d\s ]+)/.exec(ligne?.description?.textContent || "");
             return m ? entier(m[1]) : null;
         };
         const food = cap("Entrepôt de Nourriture"), materials = cap("Entrepôt de Matériaux");
@@ -400,7 +400,7 @@ lancer('PREVISIONS', function () {
     function ajusterOuvrieres(stock) {
         const nour = document.querySelector("#RecolteNourriture"), mat = document.querySelector("#RecolteMateriaux");
         if (!nour || !mat) return;
-        const m = /travaillent sur\s*([\d\s  ]+)\s*cm/i.exec(document.body.textContent);
+        const m = /travaillent sur\s*([\d\s  ]+)\s*cm/i.exec(document.body.textContent);
         if (!m) return;
         const terrain = entier(m[1]);
         const cible = Math.max(0, Math.min(terrain, stock.workers) - entier(nour.value));
@@ -904,7 +904,7 @@ function unit(name) {
 }
 
 // Nourriture repérée à partir de « carcasses », quels que soient les séparateurs du nombre
-const FOOD = /carcasses\D{0,100}?(\d(?:[\d\s.,'​-‍]*\d)?)/gi;
+const FOOD = /carcasses\D{0,100}?(\d(?:[\d\s.,'-‍]*\d)?)/gi;
 const foods = text => [...text.matchAll(FOOD)].map(m => num(m[1]));
 
 function analyse(block) {
@@ -2115,10 +2115,10 @@ lancer('MENU', function () {
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.3.2';   // à garder identique à @version (sert quand le script tourne sans Loader)
+  const VERSION = '1.3.4';   // à garder identique à @version (sert quand le script tourne sans Loader)
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
   const CLE_CACHE_LOADER = 'fz_loader_boite:boite-outils.js';   // cache du Loader « Boîte à outils »
-  const VALIDITE_LOADER = 15 * 60 * 1000;
+  const VALIDITE_LOADER = 2 * 60 * 1000;
 
   /* ---------- Versions ---------- */
   const versionDe = (source) => {
@@ -2150,7 +2150,7 @@ lancer('MENU', function () {
     const ul = document.getElementById('menu_horizontal');
     if (!ul || document.getElementById('boutonBoiteOutils')) return;
     const li = document.createElement('li');
-    li.style.cssText = 'width:auto;float:none;flex-grow:1';
+    li.style.cssText = 'width:auto;float:left;flex:0 0 auto';
     const a = document.createElement('a');
     a.id = 'boutonBoiteOutils';
     a.href = '#';
