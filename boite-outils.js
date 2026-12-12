@@ -52,7 +52,7 @@ const MODULES = [
     {nom: "REPLACER-ARMEE", icone: "🛡️", titre: "Replacer l'armée", aide: "Antisonde sur la page Armée"},
     {nom: "EXPORT-ARMEE", icone: "📤", titre: "Exporter armée", aide: "Export texte de l'armée"},
     {nom: "TRACEUR", icone: "🔎", titre: "Traceur", aide: "Mouvements, vacances/bannis et suivi d'alliance"},
-    {nom: "PONTE", icone: "🥚", titre: "Fin de ponte", aide: "Message quand les pontes sont finies"}
+    {nom: "PONTE", icone: "🥚", titre: "Fin de ponte", aide: "Bandeau d’alerte 48 h avant la fin des pontes"}
 ];
 const CLE_MODULES = "fz_boite_modules";
 function lireDesactives() {
