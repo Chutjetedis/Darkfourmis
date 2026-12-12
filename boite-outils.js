@@ -4,6 +4,8 @@
 // @version      1.2.0
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée.
 // @match        *://*.fourmizzz.fr/*
+// @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
+// @downloadURL  https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
 // @run-at       document-end
 // @noframes
 // @grant        none
