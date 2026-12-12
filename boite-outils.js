@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.3.6
+// @version      1.3.7
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, menu Outils.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.3.4)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.3.7)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -2159,7 +2159,28 @@ lancer('MENU', function () {
     a.append(span, ' Outils');
     a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); basculer(); });
     li.appendChild(a);
-    ul.appendChild(li);
+
+    const items = [...ul.children];
+    const aideIdx = items.findIndex((el) => /aide/i.test(el.textContent || ''));
+    const compteIdx = items.findIndex((el) => {
+      const txt = (el.textContent || '').trim();
+      return /compte/i.test(txt) || !!el.querySelector('[href*="compte" i], [class*="compte" i], [id*="compte" i]');
+    });
+
+    if (aideIdx !== -1) {
+      const aideLi = items[aideIdx];
+      if (compteIdx !== -1 && compteIdx > aideIdx) {
+        ul.insertBefore(li, items[compteIdx]);
+      } else if (aideLi.nextSibling) {
+        ul.insertBefore(li, aideLi.nextSibling);
+      } else {
+        ul.appendChild(li);
+      }
+    } else if (compteIdx !== -1) {
+      ul.insertBefore(li, items[compteIdx]);
+    } else {
+      ul.appendChild(li);
+    }
   }
 
   /* ---------- Panneau (thème Fourmizzz, isolé dans un Shadow DOM) ---------- */
