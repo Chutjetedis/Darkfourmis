@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.2.5
+// @version      1.2.6
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
@@ -27,7 +27,7 @@
    MODULE 5 · SUJETS-MEMBRES     Bouton épées : un sujet de forum par membre d'alliance.
    MODULE 6 · REPLACER-ARMEE     Page Armée : bouton « Replacer l'armée » (antisonde, repris d'Outiiil).
                                  Réglages : champs Terrain / Dôme à côté du bouton (défauts DEFAUT_TERRAIN, DEFAUT_DOME)
-   MODULE 7 · EXPORT-ARMEE     Page Armée : bouton « Export armée » autonome (lieux, Armes/Bouclier, troupes, stats).
+   MODULE 7 · EXPORT-ARMEE     Page Armée : bouton « Exporter armée » autonome (lieux, Armes/Bouclier, troupes, stats).
 
    ANCIENS SCRIPTS à désactiver dans Tampermonkey (sinon doublons) :
    Prévisions de ressources, Arrivées & lieu des attaques, Barre d'outils chat & messagerie,
@@ -2023,11 +2023,11 @@ lancer('EXPORT-ARMEE', function () {
       premiereCellule.style.position = 'relative';
 
       const racine = document.createElement('div');
-      racine.style.cssText = 'position:absolute;top:0;right:0;z-index:99999;';
+      racine.style.cssText = 'position:absolute;bottom:100%;right:0;z-index:99999;';
 
       const ouvrir = document.createElement('button');
       ouvrir.type = 'button';
-      ouvrir.textContent = 'Export armée';
+      ouvrir.textContent = 'Exporter armée';
       /* aucun style : même bouton natif que « Replacer l'armée » */
 
       const panneau = document.createElement('div');
@@ -2073,7 +2073,7 @@ lancer('EXPORT-ARMEE', function () {
     }
 
   const observerBouton = () => {
-    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Export armée');
+    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Exporter armée');
     if (btn && !btn.id) btn.id = 'bao_exportArmeeBtn';
   };
   construireUi();
