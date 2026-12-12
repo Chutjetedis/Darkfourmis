@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Loader - Boîte à outils
 // @namespace    fourmizzz-loader-boite-outils
-// @version      1.0.0
+// @version      1.1.0
 // @description  Charge la Boîte à outils depuis GitHub : mises à jour automatiques, sans toucher à Tampermonkey.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/loader-boite-outils.user.js
@@ -17,12 +17,25 @@
     /* ============ RÉGLAGES ============ */
     const URL_DEPOT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/';
     const FICHIERS = ['boite-outils.js'];          // fichiers à charger, dans l'ordre
-    const VALIDITE = 15 * 60 * 1000;               // 15 min : en dessous, on réutilise le cache sans rien télécharger
+    const VALIDITE = 2 * 60 * 1000;                // 2 min : en dessous, on réutilise le cache sans rien télécharger
     const EXPIRATION = 3 * 24 * 3600 * 1000;       // 3 jours : cache de secours si GitHub ne répond pas
     const TIMEOUT = 20000;
     /* ================================== */
 
     const LOG = (...a) => console.log('[Loader Boîte à outils]', ...a);
+
+    // Petit message visible en bas de page quand quelque chose ne va pas (pas de console sur iPhone).
+    function alerter(texte) {
+        LOG(texte);
+        try {
+            const d = document.createElement('div');
+            d.textContent = 'Boîte à outils : ' + texte;
+            d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647;padding:8px 12px;' +
+                'background:#a32d46;color:#fff;font:13px Arial,sans-serif;border-radius:8px;text-align:center';
+            document.body.appendChild(d);
+            setTimeout(() => d.remove(), 10000);
+        } catch (e) { /* ignoré */ }
+    }
     const cle = (f) => 'fz_loader_boite:' + f;
 
     function lireCache(f) {
@@ -59,7 +72,7 @@
     function executer(source, f, origine) {
         let fn;
         try { fn = new Function(source); }
-        catch (e) { LOG(f, 'code invalide :', e.message); return false; }
+        catch (e) { alerter(f + ' : code invalide (' + e.message + ')'); return false; }
         try { fn(); }
         catch (e) { LOG(f, 'erreur à l\'exécution :', e); return true; }   // déjà lancé : on ne le relance pas
         LOG(f, origine, 'v' + version(source));
@@ -75,7 +88,7 @@
             const source = await telecharger(f);
             if (executer(source, f, 'GitHub')) { ecrireCache(f, source); return; }
         } catch (e) {
-            LOG(f, e.message);
+            alerter('téléchargement impossible de ' + f + ' (' + e.message + ')');
             if (e.status === 404 || e.status === 410) { effacerCache(f); return; }
         }
         // Secours : dernière version connue (3 jours maximum)
