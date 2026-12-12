@@ -2,6 +2,7 @@
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
 // @version      1.5.0
+// @author       Darkfourmis
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, traceur, fin de ponte et menu Outils.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
