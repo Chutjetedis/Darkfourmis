@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.3.1
+// @version      1.3.2
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, menu Outils.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
@@ -1728,6 +1728,7 @@ lancer('EXPORT-ARMEE', function () {
   if (!location.pathname.toLowerCase().endsWith('/armee.php')) return;
   if (document.getElementById('bao_exportArmeeBtn')) return;
 
+    const DECALAGE_BOUTON = -8;   // position verticale du bouton en pixels : 0 = dans le tableau, plus négatif = plus haut
     const NB_LIEUX = 3;
     const NOMS_UNITES = [
       'Jeune Soldate Naine', 'Soldate Naine', 'Naine d’Élite',
@@ -2046,7 +2047,7 @@ lancer('EXPORT-ARMEE', function () {
       premiereCellule.style.position = 'relative';
 
       const racine = document.createElement('div');
-      racine.style.cssText = 'position:absolute;bottom:100%;right:0;z-index:99999;';
+      racine.style.cssText = 'position:absolute;top:' + DECALAGE_BOUTON + 'px;right:0;z-index:99999;';
 
       const ouvrir = document.createElement('button');
       ouvrir.type = 'button';
@@ -2114,7 +2115,7 @@ lancer('MENU', function () {
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.3.1';   // à garder identique à @version (sert quand le script tourne sans Loader)
+  const VERSION = '1.3.2';   // à garder identique à @version (sert quand le script tourne sans Loader)
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
   const CLE_CACHE_LOADER = 'fz_loader_boite:boite-outils.js';   // cache du Loader « Boîte à outils »
   const VALIDITE_LOADER = 15 * 60 * 1000;
