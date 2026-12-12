@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.3.0
-// @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, menu Outils.
+// @version      1.3.5
+// @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, traceur et menu Outils.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
 // @downloadURL  https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.3.0)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.3.5)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -28,12 +28,13 @@
    MODULE 6 · REPLACER-ARMEE     Page Armée : bouton « Replacer l'armée » (antisonde, repris d'Outiiil).
                                  Réglages : champs Terrain / Dôme à côté du bouton (défauts DEFAUT_TERRAIN, DEFAUT_DOME)
    MODULE 7 · EXPORT-ARMEE     Page Armée : bouton « Exporter armée » autonome (lieux, Armes/Bouclier, troupes, stats).
-   MODULE 8 · MENU             Icône « Outils » dans le bandeau : activer/désactiver chaque module, version,
+   MODULE 8 · TRACEUR            Mouvements, vacances/bannis et suivi d'alliance (menu Communauté).
+   MODULE 9 · MENU               Icône « Outils » dans le bandeau : activer/désactiver chaque module, version,
                                  forcer la mise à jour par le Loader.
 
    ANCIENS SCRIPTS à désactiver dans Tampermonkey (sinon doublons) :
    Prévisions de ressources, Arrivées & lieu des attaques, Barre d'outils chat & messagerie,
-   Analyseur de chasse Fourmizzz, Sujets par membre d'alliance.
+   Analyseur de chasse Fourmizzz, Sujets par membre d'alliance, Mon Traceur (API).
    ════════════════════════════════════════════════════════════════════════════ */
 
 (function () {
@@ -47,7 +48,8 @@ const MODULES = [
     {nom: "ANALYSEUR-CHASSE", icone: "🔍", titre: "Analyseur de chasse", aide: "Bouton « Analyser la chasse »"},
     {nom: "SUJETS-MEMBRES", icone: "📋", titre: "Sujets par membre", aide: "Un sujet de forum par membre d'alliance"},
     {nom: "REPLACER-ARMEE", icone: "🛡️", titre: "Replacer l'armée", aide: "Antisonde sur la page Armée"},
-    {nom: "EXPORT-ARMEE", icone: "📤", titre: "Exporter armée", aide: "Export texte de l'armée"}
+    {nom: "EXPORT-ARMEE", icone: "📤", titre: "Exporter armée", aide: "Export texte de l'armée"},
+    {nom: "TRACEUR", icone: "🔎", titre: "Traceur", aide: "Mouvements, vacances/bannis et suivi d'alliance"}
 ];
 const CLE_MODULES = "fz_boite_modules";
 function lireDesactives() {
@@ -67,16 +69,10 @@ function lancer(nom, fonction) {
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   MODULE 1/7 · PREVISIONS — Prévisions de ressources
+   MODULE 1/9 · PREVISIONS — Prévisions de ressources
    ════════════════════════════════════════════════════════════════════════════ */
 lancer('PREVISIONS', function () {
     "use strict";
-
-    /* Règles du jeu (docs/research/ressources-et-entretien.md d'Optizzz) :
-       - une ouvrière rapporte 1 ressource toutes les 30 min (48 par jour), par paquets ;
-       - la champignonnière et la consommation de l'armée sont continues ;
-       - la taxe de colonie (pourcentagePillage) s'applique à la récolte et à la champignonnière ;
-       - un stock ne dépasse jamais la capacité de l'entrepôt.                                    */
 
     const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
     const HARVEST_INTERVAL = 30 * MINUTE;
@@ -158,7 +154,7 @@ lancer('PREVISIONS', function () {
     function lireChasses(doc, maintenant) {
         const chasses = [];
         for (const c of doc.querySelectorAll('span[id^="chasse_"]')) {
-            const gain = /conquérir\s+([\d\s ]+)\s*cm/.exec(c.parentElement?.textContent || "");
+            const gain = /conquérir\s+([\d\s\u00a0\u202f]+)\s*cm/.exec(c.parentElement?.textContent || "");
             const s = secondesRestantes(doc, c.id);
             if (gain && s !== null) chasses.push({retour: maintenant + s * 1000, gain: entier(gain[1])});
         }
@@ -200,7 +196,7 @@ lancer('PREVISIONS', function () {
         const couts = lireCouts(doc);
         const cap = (nom) => {
             const ligne = couts.find((c) => c.nom === nom);
-            const m = /Capacité actuelle\s*:\s*([\d\s ]+)/.exec(ligne?.description?.textContent || "");
+            const m = /Capacité actuelle\s*:\s*([\d\s\u00a0\u202f]+)/.exec(ligne?.description?.textContent || "");
             return m ? entier(m[1]) : null;
         };
         const food = cap("Entrepôt de Nourriture"), materials = cap("Entrepôt de Matériaux");
@@ -245,7 +241,7 @@ lancer('PREVISIONS', function () {
         return lireMemoire("capacites");
     }
 
-    /* ---------- Moteur de prévision (port de forecast.ts) ---------- */
+    /* ---------- Moteur de prévision ---------- */
     function* segments(etat, t0) {
         const garde = 1 - etat.taxRate;
         const tauxNourriture = (etat.mushroomPerDay * garde - etat.armyPerDay) / DAY;
@@ -355,7 +351,7 @@ lancer('PREVISIONS', function () {
 
         const celluleN = document.querySelector("#boiteInfo .jauge_nourriture")?.closest("td.tooltip_boite_info");
         if (celluleN) {
-            const proche = (t) => t !== null && t - maintenant <= 30 * DAY;   // au-delà de 30 j, l'alerte ne sert à rien
+            const proche = (t) => t !== null && t - maintenant <= 30 * DAY;
             const b = proche(calcul.famine) ? alerte("Famine dans", calcul.famine)
                 : proche(calcul.nourriturePleine) ? alerte("Entrepôt plein dans", calcul.nourriturePleine)
                 : badge(signe(soldeJournalier(etat).food) + " / jour");
@@ -395,25 +391,23 @@ lancer('PREVISIONS', function () {
     }
 
     /* ---------- Ressources : ouvrières sur 100 % du terrain ---------- */
-    const DELAI_VALIDATION = 1000;   // attente (ms) avant le clic automatique sur « Valider »
-    const AUTO_VALIDER = true;   // false : on remplit seulement le champ, sans cliquer sur « Valider »
+    const DELAI_VALIDATION = 1000;
+    const AUTO_VALIDER = true;
     function ajusterOuvrieres(stock) {
         const nour = document.querySelector("#RecolteNourriture"), mat = document.querySelector("#RecolteMateriaux");
         if (!nour || !mat) return;
-        const m = /travaillent sur\s*([\d\s  ]+)\s*cm/i.exec(document.body.textContent);
+        const m = /travaillent sur\s*([\d\s\u00a0\u202f]+)\s*cm/i.exec(document.body.textContent);
         if (!m) return;
         const terrain = entier(m[1]);
         const cible = Math.max(0, Math.min(terrain, stock.workers) - entier(nour.value));
         if (!terrain || entier(mat.value) === cible) return;
         const remplir = () => {
-            mat.value = String(cible);   // sans séparateur de milliers : le jeu le refuse
-            // on simule une vraie saisie pour que le script du jeu enregistre le changement
+            mat.value = String(cible);
             for (const type of ["focus", "keydown", "input", "keyup", "change", "blur"]) mat.dispatchEvent(new Event(type, {bubbles: true}));
-            mat.value = String(cible);   // au cas où le jeu aurait remis des espaces
+            mat.value = String(cible);
         };
         remplir();
         if (!AUTO_VALIDER) return;
-        // garde-fou : jamais deux validations automatiques de suite pour la même valeur en moins de 10 s
         const cleAuto = cle("auto_ouvrieres");
         try {
             const dernier = JSON.parse(sessionStorage.getItem(cleAuto));
@@ -421,8 +415,7 @@ lancer('PREVISIONS', function () {
             sessionStorage.setItem(cleAuto, JSON.stringify({cible, t: Date.now()}));
         } catch (e) {}
         setTimeout(() => {
-            remplir();   // le jeu a pu réécrire le champ pendant le chargement
-            // le bouton « Valider » peut être un input, un button ou un lien : on le cherche par son texte
+            remplir();
             const racine = mat.form || mat.closest("form") || mat.parentElement?.parentElement || document;
             const bouton = [...racine.querySelectorAll('input[type="submit"], input[type="button"], button, a, [onclick]')]
                 .find((b) => /valider/i.test((b.value || "") + " " + b.textContent))
@@ -432,7 +425,7 @@ lancer('PREVISIONS', function () {
     }
 
     /* ---------- Bandeau « Compte + » : le descendre pour ne plus cacher l'en-tête ---------- */
-    const DECALAGE_COMPTE_PLUS = 22;   // en pixels ; 0 pour désactiver
+    const DECALAGE_COMPTE_PLUS = 22;
     function decalerComptePlus() {
         if (!DECALAGE_COMPTE_PLUS) return;
         const boite = document.querySelector("#boiteInfo");
@@ -472,38 +465,29 @@ lancer('PREVISIONS', function () {
             if (couts.length) dessinerCouts(etat, couts, maintenant);
         };
         rafraichir();
-        setInterval(rafraichir, 30000);   // seuls les décomptes avancent
+        setInterval(rafraichir, 30000);
     }
     demarrer().catch(() => {});
 }); // fin MODULE 1 · PREVISIONS
 
 /* ════════════════════════════════════════════════════════════════════════════
-   MODULE 2/7 · ARRIVEES — Arrivées & lieu des attaques
+   MODULE 2/9 · ARRIVEES — Arrivées & lieu des attaques
    ════════════════════════════════════════════════════════════════════════════ */
 lancer('ARRIVEES', function () {
     "use strict";
 
-    /* Repères du jeu (relevés dans Outiiil) :
-       - attaque en cours : <span id="attaque_N"> ; l'élément précédent contient le pseudo
-         (avec un lien si c'est une vraie attaque, sans lien si c'est un renfort) ;
-         un élément suivant contient « (SECONDES, … » : le temps restant.
-       - chasse en cours  : <span id="chasse_N"> ; le temps restant est dans l'élément
-         qui suit son parent (« reste(SECONDES, … »).                                    */
-
     const PSEUDO = () => document.querySelector("#pseudo")?.textContent.trim() || "";
     const CLE = () => "fz_attaques_v2:" + PSEUDO();
     const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-    const EXPIRATION_ATTENTE = 6 * 3600 * 1000;   // un envoi non retrouvé dans la liste est oublié après 6 h
+    const EXPIRATION_ATTENTE = 6 * 3600 * 1000;
     const CONSERVATION_ABSENTES = 24 * 3600 * 1000;
 
     const p2 = (n) => String(n).padStart(2, "0");
-    const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
     const hhmm = (d) => p2(d.getHours()) + "h" + p2(d.getMinutes());
     const dateLongue = (d) => d.getDate() + " " + MOIS[d.getMonth()] + " à " + hhmm(d) + "m" + p2(d.getSeconds()) + "s";
-    // Heure du rapport de combat : minute suivante (même règle qu'Outiiil).
     const heureRC = (d) => { const r = new Date(d.getTime() + 60000); r.setSeconds(0, 0); return r; };
 
-    /* ---------- État mémorisé ---------- */
     function lireEtat() {
         try {
             const e = JSON.parse(localStorage.getItem(CLE()));
@@ -514,7 +498,6 @@ lancer('ARRIVEES', function () {
         try { localStorage.setItem(CLE(), JSON.stringify(etat)); } catch (e) {}
     }
 
-    /* ---------- Enregistrement d'un envoi ---------- */
     function libelleLieu(valeur, formulaire) {
         const champ = (formulaire || document).querySelector("[name='lieu'], #lieu");
         const select = champ && champ.tagName === "SELECT" ? champ : document.getElementById("lieu");
@@ -531,7 +514,6 @@ lancer('ARRIVEES', function () {
         ecrireEtat(etat);
     }
 
-    // 1) Lanceur de flood (envois par fetch) : on n'enregistre que si le jeu confirme l'envoi.
     const fetchOrigine = window.fetch;
     if (typeof fetchOrigine === "function") {
         window.fetch = function (entree, options) {
@@ -550,7 +532,6 @@ lancer('ARRIVEES', function () {
             return promesse;
         };
     }
-    // 2) Envoi normal du formulaire d'attaque.
     document.addEventListener("submit", (e) => {
         const f = e.target;
         if (!f || !f.querySelector) return;
@@ -559,7 +540,6 @@ lancer('ARRIVEES', function () {
         if (cible && lieu) enregistrerEnvoi(cible.value, lieu.value, f);
     }, true);
 
-    /* ---------- Lecture du temps restant ---------- */
     function secondesTexte(texte) {
         const u = {j: 86400, h: 3600, m: 60, s: 1};
         let total = 0, m;
@@ -588,7 +568,6 @@ lancer('ARRIVEES', function () {
         ancre.parentNode.insertBefore(s, ancre.nextSibling);
     }
 
-    // Élément qui précède le compte à rebours (il peut être enveloppé dans un <b>, etc.).
     function elementPrecedent(span) {
         let n = span;
         for (let k = 0; n && k < 3 && n.id !== "centre"; k++, n = n.parentElement) {
@@ -597,7 +576,6 @@ lancer('ARRIVEES', function () {
         return null;
     }
 
-    /* ---------- Attaques en cours ---------- */
     function traiterAttaques() {
         const spans = [...document.querySelectorAll("span[id^='attaque_']")].filter((s) => !s.dataset.fzInfo);
         if (!spans.length) return;
@@ -610,12 +588,10 @@ lancer('ARRIVEES', function () {
             return {span, id: span.id, normale, cible, lecture: trouverReste(span)};
         });
 
-        // Attribution du lieu aux nouvelles attaques (une seule fois par identifiant, puis mémorisé).
         const nouvelles = attaques.filter((a) => a.normale && a.cible && a.lecture && !etat.ids[a.id]);
         const parCible = new Map();
         nouvelles.forEach((a) => { if (!parCible.has(a.cible)) parCible.set(a.cible, []); parCible.get(a.cible).push(a); });
         for (const [cible, liste] of parCible) {
-            // Les identifiants croissent avec l'ordre d'envoi : le plus petit = le plus ancien.
             liste.sort((a, b) => (Number(a.id.replace(/\D/g, "")) - Number(b.id.replace(/\D/g, ""))) || (a.lecture.reste - b.lecture.reste));
             const envois = etat.attente.filter((r) => r.cible === cible).sort((a, b) => a.t - b.t);
             const retenus = envois.slice(-liste.length);
@@ -629,7 +605,6 @@ lancer('ARRIVEES', function () {
                 etat.attente = etat.attente.filter((r) => !(r.cible === cible && r.t <= dernier));
             }
         }
-        // Nettoyage : identifiants disparus de la liste depuis plus de 24 h.
         for (const id of Object.keys(etat.ids)) {
             if (toutes.includes(id)) etat.ids[id].vu = Date.now();
             else if (Date.now() - (etat.ids[id].vu || 0) > CONSERVATION_ABSENTES) delete etat.ids[id];
@@ -648,7 +623,6 @@ lancer('ARRIVEES', function () {
         }
     }
 
-    /* ---------- Chasses en cours ---------- */
     function traiterChasses() {
         document.querySelectorAll("span[id^='chasse_']").forEach((span) => {
             if (span.dataset.fzInfo) return;
@@ -661,7 +635,6 @@ lancer('ARRIVEES', function () {
     }
 
     function executer() {
-        // Ancienne version intégrée à « Outils unifiés » 1.5.4 : on évite le doublon.
         document.querySelectorAll(".fz-lieu-attaque").forEach((n) => n.remove());
         traiterAttaques();
         traiterChasses();
@@ -674,29 +647,22 @@ lancer('ARRIVEES', function () {
 }); // fin MODULE 2 · ARRIVEES
 
 /* ════════════════════════════════════════════════════════════════════════════
-   MODULE 3/7 · BARRE-OUTILS — Barre d'outils chat & messagerie
+   MODULE 3/9 · BARRE-OUTILS — Barre d'outils chat & messagerie
    ════════════════════════════════════════════════════════════════════════════ */
 lancer('BARRE-OUTILS', function () {
     "use strict";
 
-    /* Champs équipés (ids relevés dans Outiiil) :
-       - chat                : #message
-       - nouveau message     : #message_envoi
-       - réponse messagerie  : #champ_reponse_<id>                                  */
     const SELECTEUR_CHAMPS = "#message, #message_envoi, textarea[id^='champ_reponse_']";
 
-    // Le Compte+ a déjà sa propre barre ; Outiiil aussi : on ne double pas.
     function compteDejaEquipe() {
         const plus = document.querySelector("#menuComptePlus a.boutonStatJoueur");
         return !!(plus && plus.textContent.trim() === "Stat");
     }
     const outiiilActif = () => !!document.querySelector("#o_msgB, [id^='o_colorMess'], #o_toolbarOutiiil");
 
-    const ICONES = "images/BBCode/"; // icônes natives du jeu
+    const ICONES = "images/BBCode/";
     const COULEUR_DEFAUT = "#cc0000";
 
-    /* ---------- Mise en forme ---------- */
-    // Syntaxe confirmée : [b] [i] [u] [img] [url=] [player] [ally] [quote] + [color=#hex]
     function inserer(champ, texte, curseurDans) {
         champ.focus();
         const debut = champ.selectionStart;
@@ -710,12 +676,10 @@ lancer('BARRE-OUTILS', function () {
     }
     function selection(champ) { return champ.value.slice(champ.selectionStart, champ.selectionEnd); }
 
-    // Entoure la sélection ; sans sélection, place le curseur entre les balises.
     function envelopper(champ, ouvrante, fermante) {
         const sel = selection(champ);
         inserer(champ, ouvrante + sel + fermante, sel ? undefined : ouvrante.length);
     }
-    // Idem, mais demande le contenu si rien n'est sélectionné.
     function avecSaisie(champ, ouvrante, fermante, question) {
         let sel = selection(champ);
         if (!sel) {
@@ -744,7 +708,6 @@ lancer('BARRE-OUTILS', function () {
         }
     }
 
-    /* ---------- Style ---------- */
     const style = document.createElement("style");
     style.textContent = `
         .fz-barre{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:3px 0;text-align:left}
@@ -757,7 +720,6 @@ lancer('BARRE-OUTILS', function () {
     `;
     document.head.appendChild(style);
 
-    /* ---------- Barre ---------- */
     function bouton(contenu, titre, action, classe) {
         const b = document.createElement("button");
         b.type = "button";
@@ -765,7 +727,7 @@ lancer('BARRE-OUTILS', function () {
         b.title = titre;
         if (typeof contenu === "string") b.textContent = contenu;
         else b.appendChild(contenu);
-        b.addEventListener("mousedown", (e) => e.preventDefault()); // garde focus + sélection
+        b.addEventListener("mousedown", (e) => e.preventDefault());
         b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); action(); });
         return b;
     }
@@ -776,13 +738,11 @@ lancer('BARRE-OUTILS', function () {
         return i;
     }
 
-    /* ---------- Couleur mémorisée (chat d'alliance) ---------- */
     const CLE_COULEUR = "fz_barre_couleur", CLE_AUTO = "fz_barre_auto";
     function chatAlliance() {
         const titre = document.querySelector(".titre");
         return !!titre && /alliance/i.test(titre.textContent);
     }
-    // Entoure tout le message avant l'envoi (Entrée ou bouton Envoyer), sans double application.
     function installerCouleurAuto(champ, couleurActive) {
         const colorier = () => {
             const c = couleurActive();
@@ -809,7 +769,6 @@ lancer('BARRE-OUTILS', function () {
         couleur.title = "Couleur du texte";
         try { couleur.value = localStorage.getItem(CLE_COULEUR) || COULEUR_DEFAUT; } catch (e) { couleur.value = COULEUR_DEFAUT; }
 
-        // Chat d'alliance : la couleur est mémorisée et appliquée à chaque message envoyé.
         const modeAuto = champ.id === "message" && chatAlliance();
         let auto = null;
         if (modeAuto) {
@@ -855,7 +814,6 @@ lancer('BARRE-OUTILS', function () {
         });
     }
 
-    /* ---------- Installation ---------- */
     function equiper(champ) {
         if (champ.dataset.fzBarre) return;
         champ.dataset.fzBarre = "1";
@@ -869,20 +827,18 @@ lancer('BARRE-OUTILS', function () {
     }
 
     let minuteur = null;
-    // Les réponses de messagerie apparaissent à l'ouverture d'une conversation (ajax).
     new MutationObserver(() => { clearTimeout(minuteur); minuteur = setTimeout(balayer, 200); })
         .observe(document.body, {childList: true, subtree: true});
     balayer();
 }); // fin MODULE 3 · BARRE-OUTILS
 
 /* ════════════════════════════════════════════════════════════════════════════
-   MODULE 4/7 · ANALYSEUR-CHASSE — Analyseur de chasse
+   MODULE 4/9 · ANALYSEUR-CHASSE — Analyseur de chasse
    ════════════════════════════════════════════════════════════════════════════ */
 lancer('ANALYSEUR-CHASSE', function () {
 'use strict';
 if (window.top !== window.self) return;
 
-// [nom, vie, attaque, défense, temps de ponte HB en secondes], dans l'ordre des pertes
 const UNITS = [
   ['Jeune Soldate Naine', 8, 3, 2, 300], ['Soldate Naine', 10, 5, 4, 450], ['Naine d’Élite', 13, 7, 6, 570],
   ['Jeune Soldate', 16, 10, 9, 740], ['Soldate', 20, 15, 14, 1000], ['Concierge', 30, 1, 25, 1410],
@@ -890,8 +846,7 @@ const UNITS = [
   ['Soldate d’Élite', 27, 24, 23, 1450], ['Tank', 35, 55, 1, 1860], ['Tank d’Élite', 50, 80, 1, 1860],
   ['Tueuse', 50, 50, 50, 2740], ['Tueuse d’Élite', 55, 55, 55, 2740]];
 
-// Comparaison sans accents, apostrophes typographiques ni pluriels
-const key = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘]/g, "'")
+const key = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'")
   .toLowerCase().trim().split(/\s+/).map(w => w.replace(/s$/, '')).join(' ');
 const INDEX = new Map(UNITS.map((u, i) => [key(u[0]), i]));
 const num = s => Number(s.replace(/\D/g, ''));
@@ -903,8 +858,7 @@ function unit(name) {
   return i;
 }
 
-// Nourriture repérée à partir de « carcasses », quels que soient les séparateurs du nombre
-const FOOD = /carcasses\D{0,100}?(\d(?:[\d\s.,'-‍]*\d)?)/gi;
+const FOOD = /carcasses\D{0,100}?(\d(?:[\d\s.,'\-\u200d]*\d)?)/gi;
 const foods = text => [...text.matchAll(FOOD)].map(m => num(m[1]));
 
 function analyse(block) {
@@ -988,10 +942,7 @@ root.innerHTML = `<style>
                     --fz-espacement: 8px;
                     --fz-padding: 10px;
                     --fz-police: Arial, sans-serif;
-                    /* Ajustement global des tailles de police */
                     --fz-taille-ajustement: 1px;
-
-                    /* Tailles de police communes */
                     --fz-taille-11: calc(11px + var(--fz-taille-ajustement));
                     --fz-taille-12: calc(12px + var(--fz-taille-ajustement));
                     --fz-taille-13: calc(13px + var(--fz-taille-ajustement));
@@ -999,7 +950,6 @@ root.innerHTML = `<style>
                     --fz-taille-15: calc(15px + var(--fz-taille-ajustement));
                     --fz-taille-16: calc(16px + var(--fz-taille-ajustement));
                     --fz-taille-18: calc(18px + var(--fz-taille-ajustement));
-
                     --fz-taille-texte: var(--fz-taille-14);                    
                 }
                 .fz-panneau,
@@ -1067,9 +1017,7 @@ root.innerHTML = `<style>
                 .fz-fermer { position: absolute; right: 10px; }
                 .fz-cartes {
                     display: grid;
-                    grid-template-columns: repeat(
-                        auto-fit, minmax(100px, 1fr)
-                    );
+                    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
                     gap: var(--fz-espacement);
                     margin-bottom: 10px;
                 }
@@ -1092,17 +1040,11 @@ root.innerHTML = `<style>
                 .fz-detail > summary { padding: 8px 12px;  background: var(--fz-gradient-carte); border-radius: var(--fz-rayon-carte); box-shadow: inset 0 1px 2px #ffffff80; text-shadow: var(--fz-ombre-texte); cursor: pointer; overflow-wrap: anywhere; }
                 .fz-detail[open] { box-shadow: inset 0 0 0 1px var(--fz-bordure); }
                 .fz-succes,
-                .fz-detail.fz-succes > summary {
-                    background: var(--fz-gradient-succes);
-                }
+                .fz-detail.fz-succes > summary { background: var(--fz-gradient-succes); }
                 .fz-echec,
-                .fz-detail.fz-echec > summary {
-                    background: var(--fz-gradient-echec);
-                }
+                .fz-detail.fz-echec > summary { background: var(--fz-gradient-echec); }
                 .fz-neutre,
-                .fz-detail.fz-neutre > summary {
-                    background: var(--fz-gradient-neutre);
-                }
+                .fz-detail.fz-neutre > summary { background: var(--fz-gradient-neutre); }
                 .fz-panneau textarea.fz-saisie {
                     width: 100%;
                     min-height: 125px;
@@ -1155,7 +1097,6 @@ root.innerHTML = `<style>
 const $ = id => root.getElementById(id);
 const f = n => Math.round(n).toLocaleString('fr-FR');
 const signed = n => (n > 0 ? '+' : '') + f(n);
-// Couleur réservée au tableau « Évolution nette » : vert pour un gain, rouge pour une perte
 const colored = n => n ? `<span class="${n > 0 ? 'pos' : 'neg'}">${signed(n)}</span>` : signed(n);
 const card = (label, value) => `<div class="fz-carte"><span>${label}</span><strong>${value}</strong></div>`;
 const table = rows => `<div class="wrap"><table>${rows.map((r, j) => `<tr>${r.map(c => j ? `<td>${c}</td>` : `<th>${c}</th>`).join('')}</tr>`).join('')}</table></div>`;
@@ -1189,7 +1130,6 @@ $('go').onclick = () => {
   $('input').hidden = done; $('after').hidden = !done;
   if (!ok.length) { out.innerHTML = '<p class="fz-alerte">Aucune chasse reconnue.</p><p id="err"></p>'; $('err').textContent = errors.join(' ; '); return; }
   const tdp = Math.max(0, Number($('tdp').value) || 0);
-  // Niveaux : on retient la chasse où tes pertes sont les plus grandes (arrondi le plus fiable)
   const best = ok.reduce((a, b) => b.lostLife > a.lostLife ? b : a);
   out.innerHTML =
     (announced && announced !== found ? `<p class="fz-alerte center">Le titre annonce ${f(announced)} expéditions mais le texte en contient ${found} : bilan partiel.</p>` : '') +
@@ -1202,8 +1142,6 @@ $('go').onclick = () => {
 function showInput() { $('input').hidden = false; $('after').hidden = true; }
 $('edit').onclick = showInput;
 $('clear').onclick = () => { $('text').value = ''; $('out').innerHTML = ''; showInput(); };
-// Lignes .ligneAmelioration. Laboratoire : 0 = Technique de ponte.
-// Construction : 3 = Couveuse, 4 = Solarium.
 async function readLevels(url, indexes) {
   const res = await fetch(url, {credentials: 'same-origin'});
   if (!res.ok) throw new Error();
@@ -1239,7 +1177,6 @@ function openPanel() {
 }
 $('close').onclick = () => { panel.style.display = 'none'; };
 
-// Messagerie : le contenu d'une conversation suit de près la ligne de son titre
 function boxOf(row) {
   for (let el = row.nextElementSibling; el && !el.querySelector('.td_objet'); el = el.nextElementSibling) {
     const box = el.matches('.contenu_conversation') ? el : el.querySelector('.contenu_conversation');
@@ -1248,7 +1185,6 @@ function boxOf(row) {
   return null;
 }
 const countOf = box => box ? box.querySelectorAll('.message').length : 0;
-// On lit toute la conversation : certaines lignes peuvent être hors de .message
 function textOf(el) {
   const copy = el.cloneNode(true);
   copy.querySelectorAll('script, style, textarea').forEach(x => x.remove());
@@ -1261,7 +1197,6 @@ async function waitFor(test, ms = 8000) {
   for (let t = 0; t < ms; t += 200) { if (test()) return true; await sleep(200); }
   return false;
 }
-// Plus petit élément affichant « Voir les messages précédents »
 function previousLink(box) {
   return [...box.querySelectorAll('*')].reverse()
     .find(x => /^\s*voir les messages pr[ée]c[ée]dents\s*$/i.test(x.textContent) && !x.closest('[style*="display: none"]'));
@@ -1276,14 +1211,12 @@ async function analyseRow(cell) {
     $('text').value = '';
     $('out').innerHTML = '<p>Ouverture du message…</p>';
     const row = cell.closest('tr') || cell.parentElement;
-    // Même effet qu'un clic sur le titre (le message passe en lu)
     if (!countOf(boxOf(row))) (cell.querySelector('a, [onclick]') || cell).click();
     if (!await waitFor(() => countOf(boxOf(row)))) {
       $('out').innerHTML = '<p class="fz-alerte">Le message ne s’est pas chargé. Ouvre-le à la main, puis reclique sur le bouton.</p>';
       return;
     }
     await sleep(500);
-    // Affiche les expéditions précédentes, avec une limite et un arrêt si rien ne change
     for (let i = 0; i < 40; i++) {
       const box = boxOf(row), link = box && previousLink(box), before = countOf(box);
       if (!link) break;
@@ -1315,14 +1248,11 @@ addButtons();
 }); // fin MODULE 4 · ANALYSEUR-CHASSE
 
 /* ════════════════════════════════════════════════════════════════════════════
-   MODULE 5/7 · SUJETS-MEMBRES — Sujets par membre d'alliance
+   MODULE 5/9 · SUJETS-MEMBRES — Sujets par membre d'alliance
    ════════════════════════════════════════════════════════════════════════════ */
 lancer('SUJETS-MEMBRES', function () {
   'use strict';
 
-  /* ================= RÉGLAGES À ADAPTER ================= */
-
-  // Le paramètre jt (jeton de session) est repris depuis les liens de la page courante.
   const getJt = () => {
     const a = document.querySelector('a[href*="jt="]');
     const m = a && a.href.match(/[?&]jt=([^&#]+)/);
@@ -1333,24 +1263,14 @@ lancer('SUJETS-MEMBRES', function () {
     return `/classementAlliance.php?alliance=${encodeURIComponent(tag)}` + (jt ? `&jt=${jt}` : '');
   };
 
-  // Titre du sujet créé pour chaque membre.
   const TITLE_TEMPLATE = (pseudo) => `${pseudo} (OSD: / OSL: )`;
-
-  // Message du premier post.
   const BODY_TEMPLATE = (pseudo) =>
     `[player]${pseudo}[/player]\nOSD :\nOSL :\nTDP :\nArmes :\nBouclier :\nVA :\nVC :\nArmée :`;
 
-  // Pause entre deux créations (ms).
   const DELAY_MS = 300;
-
-  // Sélecteur du titre de la section (sinon le script demande le nom).
   const SECTION_TITLE_SELECTOR = 'h1, h2, .titre_forum, .forum_titre';
-
-  // Mots reconnus sur le bouton d'envoi du formulaire.
   const SUBMIT_RE = /envoyer|poster|valider|créer|creer|publier|ajouter|enregistrer|^ok$/i;
   const CANCEL_RE = /annuler|fermer|retour/i;
-
-  /* ================= ICÔNE : épées croisées ================= */
 
   const swordSvg = (mirror, color) => {
     const X = (v) => (mirror ? 32 - v : v);
@@ -1358,10 +1278,8 @@ lancer('SUJETS-MEMBRES', function () {
       `<line x1="${X(a)}" y1="${b}" x2="${X(c)}" y2="${d}" stroke="${s}" stroke-width="${w}" stroke-linecap="round"/>`;
     const ci = (a, b, r, f) => `<circle cx="${X(a)}" cy="${b}" r="${r}" fill="${f}"/>`;
     return (
-      // contours noirs
       ln(5, 5, 17, 17, 7.5, '#000') + ln(15.5, 22.5, 22.5, 15.5, 4.6, '#000') +
       ln(20, 20, 25, 25, 5, '#000') + ci(26.5, 26.5, 3.6, '#000') +
-      // lame, garde, poignée, pommeau
       ln(5, 5, 17, 17, 4.5, color) + ln(15.5, 22.5, 22.5, 15.5, 2.2, '#f0c64b') +
       ln(20, 20, 25, 25, 2.6, '#4a4a4a') + ci(26.5, 26.5, 2.2, '#f0c64b')
     );
@@ -1369,8 +1287,6 @@ lancer('SUJETS-MEMBRES', function () {
   const ICON_HTML =
     '<svg width="18" height="18" viewBox="0 0 32 32" style="display:block">' +
     swordSvg(false, '#e8262f') + swordSvg(true, '#5594fa') + '</svg>';
-
-  /* ====================================================== */
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const isVisible = (e) => !!(e && (e.offsetParent !== null || (e.getClientRects && e.getClientRects().length)));
@@ -1417,7 +1333,6 @@ lancer('SUJETS-MEMBRES', function () {
     return [...names];
   }
 
-  // Bouton "Nouveau sujet" du forum : <div onclick="xajax_NouveauSujet('65329')">
   function findNewTopicBtn() {
     return document.querySelector('[onclick*="xajax_NouveauSujet"]');
   }
@@ -1452,7 +1367,6 @@ lancer('SUJETS-MEMBRES', function () {
     return null;
   }
 
-  // Crée UN sujet en pilotant l'interface du forum.
   async function createTopic(pseudo) {
     const before = new Set([...document.querySelectorAll('textarea')]);
 
@@ -1530,7 +1444,6 @@ lancer('SUJETS-MEMBRES', function () {
     location.reload();
   }
 
-  // Bouton placé à gauche de la bulle (bulle / ? / clé à molette), tous flottants à droite.
   function addButton() {
     if (document.getElementById('fzz-sujets-btn')) return;
     if (!findNewTopicBtn()) return;
@@ -1546,7 +1459,6 @@ lancer('SUJETS-MEMBRES', function () {
     if (bubble && bubble.parentElement) {
       btn.style.cssText =
         'border:solid;border-width:1px;padding:3px;margin-left:5px;margin-right:5px;float:right;cursor:pointer;font-size:11px;line-height:18px;';
-      // Un float:right placé après la bulle dans le DOM s'affiche à gauche de celle-ci
       bubble.insertAdjacentElement('afterend', btn);
     } else {
       btn.style.cssText =
@@ -1561,38 +1473,32 @@ lancer('SUJETS-MEMBRES', function () {
 }); // fin MODULE 5 · SUJETS-MEMBRES
 
 /* ══════════════════════════════════════════════════════════════════════
-   MODULE 6/7 · REPLACER-ARMEE — Bouton « Replacer l'armée » (page Armée)
-   Logique reprise d'Outiiil : tout part en Loge, puis quelques unités de la plus
-   petite unité disponible reviennent au Dôme et au Terrain de chasse (±10 %).
+   MODULE 6/9 · REPLACER-ARMEE — Bouton « Replacer l'armée » (page Armée)
    ══════════════════════════════════════════════════════════════════════ */
 lancer('REPLACER-ARMEE', function () {
   'use strict';
 
   if (!location.pathname.toLowerCase().endsWith('/armee.php')) return;
 
-  /* ============ RÉGLAGES PAR DÉFAUT ============ */
-  // Modifiables directement sur la page Armée (champs à côté du bouton, mémorisés dans le navigateur).
-  const DEFAUT_TERRAIN = 1;      // unités à laisser au terrain de chasse
-  const DEFAUT_DOME = 0;         // unités à laisser au dôme
-  /* ============================================= */
-  const DEBUG = false;           // true : affiche le détail des échanges avec le jeu et ne recharge pas la page
+  const DEFAUT_TERRAIN = 1;
+  const DEFAUT_DOME = 0;
+  const DEBUG = false;
   const CLE_REGLAGES = 'bao_replacer_armee';
   const lireReglages = () => {
     try {
       const r = JSON.parse(localStorage.getItem(CLE_REGLAGES));
       if (r && Number.isInteger(r.terrain) && Number.isInteger(r.dome) && r.terrain >= 0 && r.dome >= 0) return r;
-    } catch (e) { /* stockage indisponible : valeurs par défaut */ }
+    } catch (e) {}
     return { terrain: DEFAUT_TERRAIN, dome: DEFAUT_DOME };
   };
-  const ecrireReglages = (r) => { try { localStorage.setItem(CLE_REGLAGES, JSON.stringify(r)); } catch (e) { /* ignoré */ } };
+  const ecrireReglages = (r) => { try { localStorage.setItem(CLE_REGLAGES, JSON.stringify(r)); } catch (e) {} };
   let ANTISONDE_TERRAIN = lireReglages().terrain;
   let ANTISONDE_DOME = lireReglages().dome;
 
-  // Identifiant de chaque unité dans le jeu, dans l'ordre JSN, SN, NE, JS, S, C, CE, A, AE, SE, Tk, TkE, Tu, TuE
   const ID_JEU = [1, 2, 3, 4, 5, 6, 14, 7, 8, 9, 10, 13, 11, 12];
   const NOMS = ["jeune soldate naine", "soldate naine", "naine d'elite", "jeune soldate", "soldate", "concierge",
     "concierge d'elite", "artilleuse", "artilleuse d'elite", "soldate d'elite", "tank", "tank d'elite", "tueuse", "tueuse d'elite"];
-  const cle = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘]/g, "'")
+  const cle = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'")
     .toLowerCase().trim().split(/\s+/).map((w) => w.replace(/s$/, '')).join(' ');
   const CLES = NOMS.map(cle);
   const num = (t) => parseInt(String(t || '').replace(/\D/g, ''), 10) || 0;
@@ -1602,7 +1508,6 @@ lancer('REPLACER-ARMEE', function () {
   const premiereLigne = document.querySelector('.simulateur tr');
   if (lignes.length < 14 || !champT || !premiereLigne || document.getElementById('bao_replacerArmee')) return;
 
-  // Effectifs par unité (terrain, dôme, loge), rangés dans l'ordre de ID_JEU
   const T = new Array(14).fill(0), D = new Array(14).fill(0), L = new Array(14).fill(0);
   lignes.forEach((tr, i) => {
     const nom = tr.querySelector('.pas_sur_telephone');
@@ -1628,7 +1533,6 @@ lancer('REPLACER-ARMEE', function () {
   const alea = (v) => Math.round(Math.random() * (v - v * 0.9) + v * 0.9);
 
   const tr = document.createElement('tr');
-  // Mise en page d'origine, compacte (une seule ligne, alignée à droite)
   tr.innerHTML = "<td colspan='10' style='text-align:right'><span id='bao_msgReplacer' style='margin-right:8px'></span>" +
     "Terrain <input type='number' min='0' step='1' id='bao_nbTerrain' value='" + ANTISONDE_TERRAIN + "' style='width:70px;margin:0 8px 0 2px'>" +
     "Dôme <input type='number' min='0' step='1' id='bao_nbDome' value='" + ANTISONDE_DOME + "' style='width:70px;margin:0 8px 0 2px'>" +
@@ -1649,7 +1553,6 @@ lancer('REPLACER-ARMEE', function () {
     try { surClic(); } catch (e) { msg.textContent = 'Exception : ' + e.message; trace('Exception : ' + (e.stack || e.message)); }
   });
   const surClic = () => {
-    // Lecture des quantités saisies (entiers ≥ 0), mémorisées pour la prochaine fois
     const t = parseInt(champTerrain.value, 10), d = parseInt(champDome.value, 10);
     if (!(t >= 0) || !(d >= 0)) { msg.textContent = 'Quantités invalides.'; return; }
     ANTISONDE_TERRAIN = t; ANTISONDE_DOME = d;
@@ -1667,9 +1570,7 @@ lancer('REPLACER-ARMEE', function () {
       if (bienPlace(ind, 1, dispo * 0.3)) { msg.textContent = 'Votre armée est déjà placée correctement.'; return; }
       nbD = Math.round(dispo * 0.3); nbT = 1;
     }
-    // Jeton de sécurité de la page : renouvelé avec chaque réponse du jeu s'il change
     let securite = champT.name + '=' + encodeURIComponent(champT.value);
-    // Effectif de l'unité choisie (terrain / dôme / loge) lu dans une page renvoyée par le jeu
     const etat = (doc) => {
       const l = Array.from(doc.querySelectorAll('.simulateur tr[align=center]')).slice(0, 14);
       const tr = l.find((x, i) => { const n = x.querySelector('.pas_sur_telephone'); const k = n ? CLES.indexOf(cle(n.textContent)) : i; return (k < 0 ? i : k) === ind; });
@@ -1678,7 +1579,6 @@ lancer('REPLACER-ARMEE', function () {
       let d = 0; tds.slice(3, tds.length - 2).forEach((td) => { const v = num(td.textContent); if (v) d = v; });
       return 'terrain ' + num(tr.querySelector('td:nth-child(3) span')?.textContent) + ', dôme ' + d + ', loge ' + num(tds[tds.length - 2]?.textContent);
     };
-    // Requête GET comme les liens de la page Armée ; renvoie le texte de la réponse du jeu
     const poster = (q) => fetch(location.origin + '/Armee.php?' + q + '&' + securite, { method: 'GET', credentials: 'same-origin' })
       .then((r) => {
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -1690,7 +1590,6 @@ lancer('REPLACER-ARMEE', function () {
           return html;
         });
       });
-    // Message d'erreur éventuel du jeu dans la réponse
     const probleme = (html) => {
       const texte = new DOMParser().parseFromString(html, 'text/html').body.textContent.replace(/\s+/g, ' ');
       const m = texte.match(/[^.!?]{0,80}(impossible|pas assez|trop de|erreur|refus|invalide|limite)[^.!?]{0,120}/i);
@@ -1718,9 +1617,7 @@ lancer('REPLACER-ARMEE', function () {
 });
 
 /* ══════════════════════════════════════════════════════════════════════
-   MODULE 7/7 · EXPORT-ARMEE — Export autonome de l'armée (page Armée)
-   Calcule et exporte les niveaux des lieux, Armes/Bouclier, troupes et
-   statistiques (Vie, Attaque, Défense, Conso/jour) en texte brut.
+   MODULE 7/9 · EXPORT-ARMEE — Export autonome de l'armée (page Armée)
    ══════════════════════════════════════════════════════════════════════ */
 lancer('EXPORT-ARMEE', function () {
   'use strict';
@@ -1728,7 +1625,7 @@ lancer('EXPORT-ARMEE', function () {
   if (!location.pathname.toLowerCase().endsWith('/armee.php')) return;
   if (document.getElementById('bao_exportArmeeBtn')) return;
 
-    const DECALAGE_BOUTON = -8;   // position verticale du bouton en pixels : 0 = dans le tableau, plus négatif = plus haut
+    const DECALAGE_BOUTON = -8;
     const NB_LIEUX = 3;
     const NOMS_UNITES = [
       'Jeune Soldate Naine', 'Soldate Naine', 'Naine d’Élite',
@@ -1737,7 +1634,6 @@ lancer('EXPORT-ARMEE', function () {
       'Tank', 'Tank d’Élite', 'Tueuse', 'Tueuse d’Élite'
     ];
 
-    // Ordre interne correspondant aux unités de Fourmizzz
     const UNITES = {
       VIE:   [8, 10, 13, 16, 20, 30, 40, 10, 12, 27, 35, 50, 50, 55],
       ATT:   [3, 5, 7, 10, 15, 1, 1, 30, 35, 24, 55, 80, 50, 55],
@@ -1857,7 +1753,6 @@ lancer('EXPORT-ARMEE', function () {
       return tables.find((t) => /Garnison/i.test(t.textContent)) || tables[0] || null;
     }
 
-    // Répartit les cellules d'une ligne dans les 3 lieux grâce aux colspan (3 colonnes par lieu)
     function cellulesParLieu(tr) {
       const res = new Array(NB_LIEUX).fill(null);
       let pos = 0;
@@ -1870,7 +1765,6 @@ lancer('EXPORT-ARMEE', function () {
       return res;
     }
 
-    // Extrait les lieux et leurs niveaux depuis l'en-tête (ex: <span title="Dôme : niveau 34 ">Dôme  (34)</span>)
     function extraireLieux(table) {
       const lieux = [];
       const seen = new Set();
@@ -2052,7 +1946,6 @@ lancer('EXPORT-ARMEE', function () {
       const ouvrir = document.createElement('button');
       ouvrir.type = 'button';
       ouvrir.textContent = 'Exporter armée';
-      /* aucun style : même bouton natif que « Replacer l'armée » */
 
       const panneau = document.createElement('div');
       panneau.style.cssText =
@@ -2105,24 +1998,585 @@ lancer('EXPORT-ARMEE', function () {
 });
 
 /* ══════════════════════════════════════════════════════════════════════
-   MODULE 8/8 · MENU — Icône « Outils » dans le bandeau
-   Ouvre un panneau (thème Fourmizzz) : activer/désactiver chaque module,
-   voir la version chargée, vérifier la dernière version sur GitHub et
-   forcer la mise à jour par le Loader.
-   Réglages : liste MODULES (en haut du script), URL_SCRIPT ci-dessous.
+   MODULE 8/9 · TRACEUR — Mouvements, vacances/bannis et suivi d'alliance
+   ══════════════════════════════════════════════════════════════════════ */
+lancer('TRACEUR', function () {
+  'use strict';
+  const MON_TAG = 'SFNL';
+  const API = '/api/exports/';
+
+  const el = (tag, style, text) => {
+    const e = document.createElement(tag);
+    e.style.cssText = style || '';
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const json = async (url) => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  };
+  const toDate = (v) => new Date(Date.UTC(+v.slice(0, 4), v.slice(4, 6) - 1, +v.slice(6, 8), +v.slice(8, 10), +v.slice(10, 12)));
+  const fmt = (n) => (n > 0 ? '+' : '') + n.toLocaleString('fr-FR');
+
+  const panneau = el('div', 'display:none;position:fixed;left:8px;right:8px;bottom:8px;overflow:auto;z-index:99999;background:#fff8e1;color:#222;border:2px solid #88602c;border-radius:8px;padding:8px;font:13px sans-serif');
+  const choix = el('select');
+  [[1, '1 heure'], [6, '6 heures'], [24, '24 heures'], [72, '3 jours'], [168, '7 jours']]
+    .forEach(([h, t]) => choix.add(new Option('Depuis ' + t, h)));
+  const resultat = el('div');
+  panneau.append(choix, resultat);
+  document.body.append(panneau);
+
+  const filtreAlli = el('select');
+  [['guerre', 'SFNL + guerres'], ['sfnl', 'SFNL seule'], ['tous', 'Tout le serveur']]
+    .forEach(([v, t]) => filtreAlli.add(new Option(t, v)));
+  const filtreType = el('select');
+  [['tout', 'Tout'], ['liens', 'Prises liées (cm²)'], ['forts', 'Prises liées (cm² + trophées)'], ['tdc', 'Tous mouvements tdc'], ['tro', 'Tous mouvements trophées'], ['alli', 'Changements d’alliance']]
+    .forEach(([v, t]) => filtreType.add(new Option(t, v)));
+  const recherche = el('input', 'width:100%;box-sizing:border-box;margin:4px 0');
+  recherche.placeholder = 'Pseudo ou tag…';
+  const filtreHeure = el('select');
+  const filtreStatut = el('select', 'display:none');
+  [['deux', 'Vacances et bannis'], ['vac', 'Vacances seules'], ['ban', 'Bannis seuls'], ['nouveaux', 'Nouveaux bannis (24 h)']]
+    .forEach(([v, t]) => filtreStatut.add(new Option(t, v)));
+  choix.after(filtreAlli, filtreType, filtreStatut, filtreHeure, recherche);
+
+  let onglet = 'mouv';
+  const lire = (cle, defaut) => { try { return localStorage.getItem('traceur:' + cle) || defaut; } catch (e) { return defaut; } };
+  const garder = (cle, v) => { try { localStorage.setItem('traceur:' + cle, v); } catch (e) {} };
+  const alli = { mouv: lire('mouv', 'guerre'), statut: lire('statut', 'tous') };
+  filtreAlli.value = alli.mouv;
+  const selAlli = el('select');
+  const saisie = el('input', 'width:100%;height:42px;font-size:16px;box-sizing:border-box;margin:0 0 8px');
+  saisie.placeholder = 'Écris le tag de l’alliance…';
+  const selDe = el('select'), selA = el('select');
+  recherche.before(saisie, selAlli, selDe, selA);
+  let tagsConnus = [];
+  const propositions = el('div', 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px');
+  saisie.after(propositions);
+
+  function listerAlliances(choisi) {
+    selAlli.textContent = '';
+    tagsConnus.forEach((t) => selAlli.add(new Option(t, t)));
+    selAlli.value = tagsConnus.includes(choisi) ? choisi : MON_TAG;
+  }
+  function proposer() {
+    const q = saisie.value.trim().toLowerCase();
+    propositions.textContent = '';
+    if (!q) return;
+    const debut = (t) => (t.toLowerCase().startsWith(q) ? 0 : 1);
+    tagsConnus.filter((t) => t.toLowerCase().includes(q))
+      .sort((a, b) => debut(a) - debut(b)).slice(0, 8)
+      .forEach((t) => {
+        const b = el('button', 'padding:10px 14px;font-size:16px;border:1px solid #88602c;border-radius:6px;background:#d3ac65;color:#222', t);
+        b.onclick = () => {
+          selAlli.value = t;
+          garder('alliance', t);
+          saisie.value = '';
+          propositions.textContent = '';
+          saisie.blur();
+          rafraichir();
+        };
+        propositions.append(b);
+      });
+    if (!propositions.children.length) propositions.textContent = tagsConnus.length ? 'Aucune alliance avec ce nom.' : 'Chargement des alliances…';
+  }
+  saisie.oninput = proposer;
+  selDe.onchange = selA.onchange = () => rafraichir();
+  const barre = el('div', 'display:flex;gap:6px;margin-bottom:22px;clear:both');
+  const onglets = [['mouv', 'Mouvements'], ['statut', 'Vacances / bannis'], ['alliance', 'Alliance']].map(([id, titre]) => {
+    const b = el('button', '', titre);
+    b.onclick = () => {
+      if (id === onglet) return;
+      onglet = id;
+      if (alli[id]) filtreAlli.value = alli[id];
+      majOnglet();
+      rafraichir();
+    };
+    barre.append(b);
+    return { id, b };
+  });
+  choix.before(barre);
+  function majOnglet() {
+    onglets.forEach((o) => {
+      o.b.style.cssText = 'flex:1;padding:9px 4px';
+      o.b.className = o.id === onglet ? 'actif' : '';
+    });
+    const statut = onglet === 'statut';
+    const nouveaux = statut && filtreStatut.value === 'nouveaux';
+    filtreType.style.display = statut ? 'none' : '';
+    filtreStatut.style.display = statut ? '' : 'none';
+    choix.style.display = filtreHeure.style.display = nouveaux ? 'none' : '';
+    const suivi = onglet === 'alliance';
+    selAlli.style.display = 'none';
+    saisie.style.display = propositions.style.display = selDe.style.display = selA.style.display = suivi ? '' : 'none';
+    recherche.style.display = suivi ? 'none' : '';
+    filtreAlli.style.display = suivi ? 'none' : '';
+    if (suivi) choix.style.display = filtreType.style.display = filtreStatut.style.display = filtreHeure.style.display = 'none';
+  }
+  [choix, filtreAlli, filtreType, filtreStatut, filtreHeure, selAlli, selDe, selA].forEach((f) => {
+    Object.assign(f.style, { width: 'calc(50% - 4px)', height: '46px', fontSize: '16px', margin: '0 4px 10px 0', boxSizing: 'border-box' });
+  });
+  recherche.style.height = '42px';
+  recherche.style.fontSize = '16px';
+  majOnglet();
+  function rafraichir() {
+    majOnglet();
+    if (onglet === 'alliance') suiviAlliance();
+    else if (onglet === 'statut' && filtreStatut.value === 'nouveaux') nouveauxBannis();
+    else if (intervalles.length) afficher();
+    else charger();
+  }
+
+  async function suiviAlliance() {
+    const moi = ++tour;
+    resultat.textContent = 'Chargement…';
+    try {
+      const liste = (await json(API)).players;
+      const actuels = await joueurs(liste[0]);
+      if (moi !== tour) return;
+      tagsConnus = [...new Set([...actuels.values()].map((j) => j.alliance).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      listerAlliances(selAlli.value || lire('alliance', MON_TAG));
+      const choisi = selAlli.value;
+      proposer();
+
+      const remplir = (sel, titre, defaut) => {
+        const garde = sel.options.length ? sel.value : defaut;
+        sel.textContent = '';
+        liste.forEach((v) => sel.add(new Option(titre + heure(v), v)));
+        sel.value = liste.includes(garde) ? garde : defaut;
+      };
+      const hier = liste.find((v) => toDate(v) <= toDate(liste[0]) - 86400000) || liste[liste.length - 1];
+      remplir(selDe, 'Du ', hier);
+      remplir(selA, 'Au ', liste[0]);
+      const [de, fin] = [selDe.value, selA.value].sort();
+
+      const membres = (m) => [...m.values()].filter((j) => j.alliance === choisi);
+      const total = (m) => membres(m).reduce((n, j) => n + j.field, 0);
+      const nombre = (n) => n.toLocaleString('fr-FR');
+      const [avant, apres] = await Promise.all([joueurs(de), joueurs(fin)]);
+
+      let versions = liste.filter((v) => v >= de && v <= fin);
+      const parHeure = versions.length <= 50;
+      if (!parHeure) {
+        const jours = new Map();
+        versions.forEach((v) => { if (!jours.has(v.slice(0, 8))) jours.set(v.slice(0, 8), v); });
+        versions = [...new Set([...jours.values(), de])];
+      }
+      const totaux = [];
+      for (let i = 0; i < versions.length; i++) {
+        if (moi !== tour) return;
+        resultat.textContent = 'Chargement ' + (i + 1) + '/' + versions.length + '…';
+        totaux.push({ v: versions[i], t: total(await joueurs(versions[i])) });
+      }
+      if (moi !== tour) return;
+
+      resultat.textContent = '';
+      const alors = total(avant), ensuite = total(apres);
+      resultat.append(
+        el('p', 'font-size:18px;font-weight:bold', '[' + choisi + '] : ' + nombre(ensuite) + ' cm² (' + membres(apres).length + ' membres)'),
+        ligne('Le ' + heure(de) + ' : ' + nombre(alors) + ' cm²'),
+        ligne('Le ' + heure(fin) + ' : ' + nombre(ensuite) + ' cm²'),
+        ligne('Évolution : ', chiffre(ensuite - alors)));
+
+      resultat.append(el('h4', 'margin:14px 0 4px', parHeure ? 'Heure par heure' : 'Jour par jour'));
+      totaux.forEach((x, i) => {
+        const precedent = totaux[i + 1];
+        resultat.append(ligne(heure(x.v) + ' : ' + nombre(x.t) + ' cm² ', ...(precedent ? [chiffre(x.t - precedent.t)] : [])));
+      });
+
+      resultat.append(el('h4', 'margin:14px 0 4px', 'Membres'));
+      const ids = new Set([...membres(apres), ...membres(avant)].map((j) => j.id));
+      [...ids].map((id) => ({ j: apres.get(id), a: avant.get(id) }))
+        .sort((x, y) => (y.j ? y.j.field : 0) - (x.j ? x.j.field : 0))
+        .forEach(({ j, a }) => {
+          const present = j && j.alliance === choisi, etait = a && a.alliance === choisi;
+          const d = el('div', 'border-top:1px solid #ddc;padding:4px 0');
+          d.append(nom({ j: j || a }), !etait ? ' · arrivé' : !present ? ' · parti' : '');
+          d.append(el('br'), (a ? nombre(a.field) : '?') + ' → ' + (j ? nombre(j.field) : '?') + ' cm² ');
+          if (a && j) d.append(chiffre(j.field - a.field));
+          resultat.append(d);
+        });
+    } catch (e) {
+      resultat.textContent = 'Erreur : ' + e.message;
+    }
+  }
+
+  async function nouveauxBannis() {
+    const moi = ++tour;
+    resultat.textContent = 'Chargement…';
+    try {
+      const liste = (await json(API)).players;
+      const cible = toDate(liste[0]) - 24 * 3600000;
+      const ancienne = liste.find((v) => toDate(v) <= cible) || liste[liste.length - 1];
+      const [avant, apres] = await Promise.all([joueurs(ancienne), joueurs(liste[0])]);
+      if (moi !== tour) return;
+      const jours = new Map();
+      liste.filter((v) => v < ancienne).forEach((v) => { if (!jours.has(v.slice(0, 8))) jours.set(v.slice(0, 8), v); });
+      const avantLimite = liste.filter((v) => v < ancienne).slice(0, 2);
+      const anciens = [...new Set([...avantLimite, ...[...jours.values()].slice(0, 14)])];
+      const dejaBannis = new Set();
+      for (let i = 0; i < anciens.length; i++) {
+        resultat.textContent = 'Historique ' + (i + 1) + '/' + anciens.length + '…';
+        (await joueurs(anciens[i])).forEach((j) => { if (j.isBanned) dejaBannis.add(j.id); });
+        if (moi !== tour) return;
+      }
+      const q = recherche.value.trim().toLowerCase();
+      const bannis = [...apres.values()].filter((j) => {
+        const a = avant.get(j.id);
+        return j.isBanned && a && a.isBanned === false && !dejaBannis.has(j.id) &&
+          (filtreAlli.value === 'tous' || (filtreAlli.value === 'sfnl' ? j.alliance === MON_TAG : suivies.has(j.alliance))) &&
+          (!q || [j.pseudo, j.alliance].some((t) => (t || '').toLowerCase().includes(q)));
+      }).sort((x, y) => y.field - x.field);
+      resultat.textContent = '';
+      resultat.append(el('p', 'font-weight:bold', bannis.length + ' nouveau(x) banni(s) depuis le ' + heure(ancienne)));
+      const total = (m) => [...m.values()].filter((j) => j.isBanned).length;
+      resultat.append(el('p', 'color:#777', 'Contrôle : ' + total(avant) + ' bannis le ' + heure(ancienne) + ', ' + total(apres) + ' le ' + heure(liste[0])));
+      if (bannis.length > 150) resultat.append(el('p', 'color:#777', '150 premiers affichés : écris un pseudo pour trouver les autres.'));
+      bannis.slice(0, 150).forEach((j) => {
+        resultat.append(ligne(nom({ j }), ' · tdc ' + j.field.toLocaleString('fr-FR') + ' cm²'));
+        if (q) resultat.append(avantApres({ j, a: avant.get(j.id) }));
+      });
+    } catch (e) {
+      resultat.textContent = 'Erreur : ' + e.message;
+    }
+  }
+
+  const cache = new Map();
+  async function joueurs(v) {
+    if (!cache.has(v)) cache.set(v, new Map((await json(API + 'players/?version=' + v)).map((j) => [j.id, j])));
+    return cache.get(v);
+  }
+
+  function associer(mouvements) {
+    const relier = (p, g, fort) => { p.lien = g; g.lien = p; p.fort = g.fort = fort; };
+    const pertes = mouvements.filter((m) => m.tdc < 0);
+    const miroir = (p, g) => g.tdc === -p.tdc && p.tro !== 0 && g.tro === -p.tro;
+    pertes.forEach((p) => {
+      const g = mouvements.filter((m) => miroir(p, m));
+      if (g.length === 1 && pertes.filter((x) => miroir(x, g[0])).length === 1) relier(p, g[0], true);
+    });
+    pertes.filter((p) => !p.lien).forEach((p) => {
+      const g = mouvements.filter((m) => !m.lien && m.tdc === -p.tdc);
+      if (g.length === 1 && pertes.filter((x) => !x.lien && x.tdc === p.tdc).length === 1) relier(p, g[0], false);
+    });
+  }
+
+  let intervalles = [], suivies = new Set(), tour = 0;
+
+  async function charger() {
+    const moi = ++tour;
+    intervalles = [];
+    resultat.textContent = 'Chargement…';
+    try {
+      const [versions, alliances] = await Promise.all([json(API), json(API + 'alliances/')]);
+      const liste = versions.players;
+      if (!liste.length) throw new Error('aucun export disponible');
+      const cible = toDate(liste[0]) - choix.value * 3600000;
+      let fin = liste.findIndex((v) => toDate(v) <= cible);
+      if (fin < 0) fin = liste.length - 1;
+      const periode = liste.slice(0, fin + 1).reverse();
+
+      suivies = new Set([MON_TAG]);
+      alliances.forEach((x) => {
+        if (x.tag === MON_TAG) x.diplomacy.wars.forEach((t) => suivies.add(t));
+        else if (x.diplomacy.wars.includes(MON_TAG)) suivies.add(x.tag);
+      });
+
+      const trouves = [];
+      let avant = await joueurs(periode[0]);
+      for (let i = 1; i < periode.length; i++) {
+        if (moi !== tour) return;
+        resultat.textContent = 'Chargement ' + i + '/' + (periode.length - 1) + '…';
+        const apres = await joueurs(periode[i]);
+        const mouvements = [];
+        apres.forEach((j) => {
+          const a = avant.get(j.id);
+          if (!a) return;
+          const tdc = j.field - a.field, tro = j.trophyScore - a.trophyScore;
+          if (tdc || tro || j.alliance !== a.alliance || j.onHoliday !== a.onHoliday || j.isBanned !== a.isBanned) mouvements.push({ j, a, tdc, tro });
+        });
+        associer(mouvements);
+        trouves.unshift({ de: periode[i - 1], a: periode[i], mouvements });
+        avant = apres;
+      }
+      if (moi !== tour) return;
+      intervalles = trouves;
+      filtreHeure.textContent = '';
+      filtreHeure.add(new Option('Toutes les heures', ''));
+      trouves.forEach((it) => filtreHeure.add(new Option(heure(it.de) + ' → ' + heure(it.a), it.a)));
+      afficher();
+    } catch (e) {
+      resultat.textContent = 'Erreur : ' + e.message;
+    }
+  }
+
+  const nom = (m) => {
+    const l = el('a', 'font-weight:bold;text-decoration:underline', m.j.pseudo);
+    l.href = '/Membre.php?Pseudo=' + encodeURIComponent(m.j.pseudo);
+    const s = el('span');
+    s.append(l, ' [' + (m.j.alliance || '—') + ']');
+    return s;
+  };
+  const heure = (v) => toDate(v).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+  const statuts = (m) => [
+    filtreStatut.value !== 'ban' && m.j.onHoliday !== m.a.onHoliday && (m.j.onHoliday ? 'part en vacances' : 'revient de vacances'),
+    filtreStatut.value !== 'vac' && m.j.isBanned !== m.a.isBanned && (m.j.isBanned ? 'banni' : 'débanni')
+  ].filter(Boolean);
+  const tro = (m) => (m.tro ? ' · ' + fmt(m.tro) + ' tro.' : '');
+  const ligne = (...contenu) => { const d = el('div'); d.append(...contenu); return d; };
+  const chiffre = (n) => el('b', 'color:' + (n < 0 ? '#b00' : '#070'), fmt(n) + ' cm²');
+
+  const colorer = (liste) => {
+    const s = el('span');
+    liste.forEach((t, i) => {
+      const couleur = t === 'part en vacances' ? '#070' : t === 'revient de vacances' ? '#b00' : '#222';
+      s.append(i ? ', ' : '', el('span', 'font-weight:bold;color:' + couleur, t));
+    });
+    return s;
+  };
+  const avantApres = (m) => ligne(m.j.pseudo + ' : tdc ' + m.a.field.toLocaleString('fr-FR') + ' → ' + m.j.field.toLocaleString('fr-FR') + ' cm²');
+
+  function depliable(bloc, joueursConcernes, ouvert) {
+    const detail = el('div', 'margin-top:4px;padding:4px 8px;background:#f3dba3;border-radius:4px');
+    joueursConcernes.forEach((m) => {
+      detail.append(avantApres(m));
+      if (m.tro) detail.append(ligne(m.j.pseudo + ' : trophées ' + m.a.trophyScore + ' → ' + m.j.trophyScore));
+    });
+    detail.style.display = ouvert ? '' : 'none';
+    const fleche = el('span', 'float:right;color:#88602c;padding-left:8px', ouvert ? '▲' : '▼');
+    bloc.prepend(fleche);
+    bloc.append(detail);
+    bloc.style.cursor = 'pointer';
+    bloc.onclick = (e) => {
+      if (e.target.closest('a')) return;
+      const ferme = detail.style.display === 'none';
+      detail.style.display = ferme ? '' : 'none';
+      fleche.textContent = ferme ? '▲' : '▼';
+    };
+  }
+
+  function afficher() {
+    majOnglet();
+    if (onglet === 'alliance') return;
+    if (onglet === 'statut' && filtreStatut.value === 'nouveaux') { nouveauxBannis(); return; }
+    resultat.textContent = '';
+    const q = recherche.value.trim().toLowerCase(), type = onglet === 'statut' ? 'statut' : filtreType.value;
+    const concerne = (m) => filtreAlli.value === 'tous' ||
+      [m.j.alliance, m.a.alliance].some((t) => (filtreAlli.value === 'sfnl' ? t === MON_TAG : suivies.has(t)));
+    const exact = !!q && intervalles.some((it) => it.mouvements.some((m) => m.j.pseudo.toLowerCase() === q));
+    const cherche = (m) => !q || (exact ? m.j.pseudo.toLowerCase() === q : [m.j.pseudo, m.j.alliance, m.a.alliance].some((t) => (t || '').toLowerCase().includes(q)));
+    const voulu = (m) => type === 'tout' || (type === 'liens' && m.lien) || (type === 'forts' && m.fort) || (type === 'tdc' && m.tdc) ||
+      (type === 'tro' && m.tro) || (type === 'alli' && m.j.alliance !== m.a.alliance) ||
+      (type === 'statut' && statuts(m).length);
+    let total = 0;
+    const bilan = new Map();
+
+    for (const it of intervalles) {
+      if (filtreHeure.value && it.a !== filtreHeure.value) continue;
+      const vus = new Set(), blocs = [];
+      for (const m of [...it.mouvements].sort((x, y) => Math.abs(y.tdc) - Math.abs(x.tdc))) {
+        if (vus.has(m)) continue;
+        const paire = m.lien ? [m, m.lien] : [m];
+        if (!voulu(m) || !paire.some(concerne) || !paire.some(cherche)) continue;
+        paire.forEach((x) => vus.add(x));
+        const bloc = el('div', 'border-top:1px solid #ddc;padding:6px 0;line-height:1.5');
+        if (type === 'statut') {
+          bloc.append(
+            ligne(nom(m), ' : ', colorer(statuts(m))),
+            ligne('tdc : ' + m.j.field.toLocaleString('fr-FR') + ' cm²'));
+        } else if (type === 'alli') {
+          bloc.append(ligne(nom(m), ' : ' + (m.a.alliance || '—') + ' → ' + (m.j.alliance || '—')));
+        } else if (m.lien) {
+          const [g, p] = m.tdc > 0 ? [m, m.lien] : [m.lien, m];
+          if (q) {
+            const gMatch = (g.j.pseudo || '').toLowerCase().includes(q);
+            const pMatch = (p.j.pseudo || '').toLowerCase().includes(q);
+            if (gMatch !== pMatch) {
+              const tag = (gMatch ? p.j.alliance : g.j.alliance) || 'Sans alliance';
+              const s = bilan.get(tag) || { pris: 0, perdu: 0, tro: 0 };
+              if (gMatch) s.pris += g.tdc;
+              else s.perdu += g.tdc;
+              s.tro += gMatch ? g.tro : -g.tro;
+              bilan.set(tag, s);
+            }
+          }
+          bloc.append(
+            ligne(nom(g), ' prend à ', nom(p)),
+            ligne(chiffre(g.tdc), tro(g), el('span', 'color:#777', m.fort ? ' · cm² + trophées' : ' · cm² seuls')));
+        } else {
+          bloc.append(ligne(nom(m), ' ', ...(m.tdc ? [chiffre(m.tdc)] : []), tro(m)));
+          const infos = statuts(m);
+          if (m.j.alliance !== m.a.alliance) infos.push((m.a.alliance || '—') + ' → ' + (m.j.alliance || '—'));
+          if (infos.length) bloc.append(ligne(colorer(infos)));
+        }
+        depliable(bloc, paire, !!q);
+        if (total < 150) blocs.push(bloc);
+        total++;
+      }
+      if (blocs.length) resultat.append(el('h4', 'margin:14px 0 2px;background:#d3ac65;padding:4px 6px;border-radius:4px', heure(it.de) + ' → ' + toDate(it.a).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })), ...blocs);
+    }
+    if (bilan.size) {
+      const encart = el('div', 'margin:10px 0;background:#d3ac65;border:1px solid #88602c;border-radius:6px;padding:6px 8px;line-height:1.5');
+      encart.append(el('div', 'font-weight:bold;margin-bottom:4px', 'Bilan prises liées par alliance'));
+      let totPris = 0, totPerdu = 0, totTro = 0;
+      [...bilan.entries()].sort((a, b) => (b[1].pris + b[1].perdu) - (a[1].pris + a[1].perdu)).forEach(([tag, s]) => {
+        totPris += s.pris; totPerdu += s.perdu; totTro += s.tro;
+        const net = s.pris - s.perdu;
+        encart.append(ligne(
+          el('b', '', '[' + tag + ']'),
+          ' · pris : ', chiffre(s.pris),
+          ' · perdu : ', chiffre(-s.perdu),
+          ' · bilan : ', chiffre(net),
+          s.tro ? ' · ' + fmt(s.tro) + ' tro.' : ''
+        ));
+      });
+      if (bilan.size > 1) {
+        const d = el('div', 'border-top:1px solid #88602c;margin-top:4px;padding-top:4px');
+        d.append(
+          el('b', '', 'Total'),
+          ' · pris : ', chiffre(totPris),
+          ' · perdu : ', chiffre(-totPerdu),
+          ' · bilan : ', chiffre(totPris - totPerdu),
+          totTro ? ' · ' + fmt(totTro) + ' tro.' : ''
+        );
+        encart.append(d);
+      }
+      resultat.prepend(encart);
+    }
+    if (!total) resultat.textContent = 'Aucun mouvement avec ces filtres.';
+    if (total > 150) resultat.append(el('p', 'font-weight:bold', '150 résultats affichés sur ' + total + ' : écris un pseudo ou affine les filtres.'));
+  }
+
+  filtreAlli.onchange = () => {
+    alli[onglet] = filtreAlli.value;
+    garder(onglet, filtreAlli.value);
+    rafraichir();
+  };
+  filtreType.onchange = filtreHeure.onchange = () => { if (intervalles.length) afficher(); };
+  filtreStatut.onchange = rafraichir;
+
+  const enTexte = (noeud) => [...noeud.children].filter((e) => e.style.display !== 'none' && !/^[▲▼]$/.test(e.textContent)).map((e) => {
+    if ([...e.children].some((c) => c.tagName === 'DIV')) return enTexte(e) + '\n';
+    return (e.tagName === 'H4' ? '\n' : '') + [...e.childNodes].map((c) => (c.nodeName === 'BR' ? '\n' : c.textContent)).join('');
+  }).join('\n');
+  const copier = el('button', 'width:100%;height:42px;font-size:16px;margin:8px 0;border:1px solid #88602c;border-radius:6px;background:#d3ac65;color:#222', 'Copier les résultats');
+  copier.onclick = () => {
+    const filtres = [{ mouv: 'Mouvements', statut: 'Vacances / bannis', alliance: 'Alliance' }[onglet]].concat(
+      [choix, filtreAlli, filtreType, filtreStatut, filtreHeure, selAlli, selDe, selA]
+        .filter((f) => f.style.display !== 'none' && f.selectedIndex >= 0)
+        .map((f) => f.options[f.selectedIndex].text));
+    if (recherche.value.trim()) filtres.push('Recherche : ' + recherche.value.trim());
+    const zone = el('textarea', 'position:fixed;top:0;left:0;opacity:0;font-size:16px');
+    zone.value = filtres.join(' | ') + '\n\n' + enTexte(resultat).replace(/\n{3,}/g, '\n\n').trim();
+    zone.readOnly = true;
+    document.body.append(zone);
+    zone.focus();
+    zone.setSelectionRange(0, zone.value.length);
+    const ok = document.execCommand('copy');
+    zone.remove();
+    copier.textContent = ok ? 'Copié ✓' : 'Copie impossible';
+    setTimeout(() => { copier.textContent = 'Copier les résultats'; }, 2000);
+  };
+  resultat.before(copier);
+
+  function placer() {
+    const bandeau = document.getElementById('menu_horizontal');
+    const haut = bandeau ? Math.max(0, bandeau.getBoundingClientRect().bottom) : 0;
+    Object.assign(panneau.style, { top: haut + 'px', bottom: '8px', maxHeight: 'none' });
+  }
+
+  const suggestions = el('div', 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px');
+  recherche.after(suggestions);
+  function proposerJoueurs() {
+    suggestions.textContent = '';
+    const q = recherche.value.trim().toLowerCase();
+    const derniere = [...cache.keys()].sort().pop();
+    if (!q || !derniere || onglet === 'alliance') return;
+    const debut = (j) => (j.pseudo.toLowerCase().startsWith(q) ? 0 : 1);
+    [...cache.get(derniere).values()]
+      .filter((j) => j.pseudo.toLowerCase().includes(q))
+      .sort((a, b) => debut(a) - debut(b) || a.pseudo.localeCompare(b.pseudo)).slice(0, 8)
+      .forEach((j) => {
+        const b = el('button', 'padding:10px 14px;font-size:16px;border:1px solid #88602c;border-radius:6px;background:#d3ac65;color:#222', j.pseudo);
+        b.onclick = () => {
+          recherche.value = j.pseudo;
+          suggestions.textContent = '';
+          recherche.blur();
+          rafraichir();
+        };
+        suggestions.append(b);
+      });
+  }
+  onglets.forEach((o) => o.b.addEventListener('click', proposerJoueurs));
+
+  const differer = (f) => { let t; return () => { clearTimeout(t); t = setTimeout(f, 400); }; };
+  recherche.oninput = differer(() => { proposerJoueurs(); if (intervalles.length) afficher(); });
+
+  function basculer() {
+    const ouvrir = panneau.style.display === 'none';
+    panneau.style.display = ouvrir ? 'block' : 'none';
+    if (ouvrir) { placer(); intervalles = []; rafraichir(); }
+  }
+  choix.onchange = charger;
+
+  const ICONE = '<svg viewBox="0 0 64 64" width="36" height="36" style="display:block;margin:0 auto" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><circle cx="27" cy="27" r="23" stroke-width="4"/><path d="M45 45L59 59" stroke-width="8"/><g fill="#fff" stroke="none"><circle cx="27" cy="17" r="4.5"/><ellipse cx="27" cy="26" rx="3" ry="4.5"/><ellipse cx="27" cy="38" rx="5.5" ry="7.5"/></g><path stroke-width="2" d="M25 14L21 9L16 10M29 14L33 9L38 10M25 24L18 20L14 14M29 24L36 20L40 14M24 27L16 28L11 25M30 27L38 28L43 25M25 29L18 35L16 43M29 29L36 35L38 43"/></svg>';
+
+  function ajouterAuMenu() {
+    if (document.getElementById('entreeTraceur')) return;
+    const menu = document.getElementById('menuCommunaute');
+    const forum = menu && menu.querySelector('a.boutonForum');
+    if (!forum) return;
+    const li = forum.closest('li').cloneNode(true);
+    li.id = 'entreeTraceur';
+    const a = li.querySelector('a');
+    a.href = '#';
+    a.removeAttribute('target');
+    const icone = a.querySelector('span');
+    const image = 'data:image/svg+xml,' + encodeURIComponent(ICONE.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+    icone.style.setProperty('background', 'url("' + image + '") center / contain no-repeat', 'important');
+    icone.style.transform = 'scale(1.25)';
+    a.textContent = '';
+    a.append(icone, 'Traceur');
+    a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); basculer(); });
+    menu.append(li);
+  }
+
+  panneau.id = 'fzTraceur';
+  const relief = 'box-shadow:inset 0 1px 2px #ffffff90,inset 0 -1px 3px #00000015,0 3px 5px #67491d50';
+  const style = el('style');
+  style.textContent = `
+    #fzTraceur{background:radial-gradient(ellipse at top,#ead4a0,transparent 80%),linear-gradient(145deg,#dfc28a,#bc9455) !important;color:#38240e !important;border:2px solid #88602c !important;border-radius:16px !important;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Arial,sans-serif !important;text-align:left}
+    #fzTraceur button,#fzTraceur select{background:linear-gradient(180deg,#f5d99b,#c99b4e) !important;color:#38240e !important;border:1px solid #88602c !important;border-radius:8px !important;font-weight:600;${relief}}
+    #fzTraceur button.actif{background:linear-gradient(180deg,#a5d17c,#69a849 48%,#488333) !important}
+    #fzTraceur input{background:#eddbaf !important;color:#38240e !important;border:1px solid #88602c !important;border-radius:10px !important;padding:0 10px}
+    #fzTraceur h4{background:linear-gradient(180deg,#f4d58b,#d6a54b 48%,#b78330) !important;border:1px solid #88602c;border-radius:10px !important;${relief}}
+  `;
+  document.head.append(style);
+  const entete = el('div', 'position:relative;display:flex;justify-content:center;align-items:center;min-height:38px;margin-bottom:10px');
+  const titre = el('strong', 'background:linear-gradient(180deg,#f4d58b,#d6a54b 48%,#b78330);border:1px solid #88602c;border-radius:30px;padding:7px 28px;font-size:15px;text-transform:uppercase;' + relief, 'Traceur');
+  const fermer = el('button', 'position:absolute;left:0;padding:7px 12px;font-size:13px', 'Fermer');
+  fermer.onclick = () => { panneau.style.display = 'none'; };
+  entete.append(titre, fermer);
+  panneau.prepend(entete);
+  ajouterAuMenu();
+  new MutationObserver(ajouterAuMenu).observe(document.body, { childList: true, subtree: true });
+}); // fin MODULE 8 · TRACEUR
+
+/* ══════════════════════════════════════════════════════════════════════
+   MODULE 9/9 · MENU — Icône « Outils » dans le bandeau
    ══════════════════════════════════════════════════════════════════════ */
 lancer('MENU', function () {
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.3.4';   // à garder identique à @version (sert quand le script tourne sans Loader)
-  const DATE_VERSION = '';   // optionnel : ex. '2026-12-12' ; si vide, utilise la date du cache/commit GitHub
+  const VERSION = '1.3.5';
+  const DATE_VERSION = '';
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
   const URL_API_COMMITS = 'https://api.github.com/repos/Chutjetedis/Darkfourmis/commits/main';
-  const CLE_CACHE_LOADER = 'fz_loader_boite:boite-outils.js';   // cache du Loader « Boîte à outils »
-  const VALIDITE_LOADER = 2 * 60 * 1000;
+  const CLE_CACHE_LOADER = 'fz_loader_boite:boite-outils.js';
 
-  /* ---------- Versions & dates ---------- */
   const formaterDateFr = (isoOrMs) => {
     if (!isoOrMs) return '';
     const d = typeof isoOrMs === 'number' ? new Date(isoOrMs) : new Date(String(isoOrMs));
@@ -2177,7 +2631,7 @@ lancer('MENU', function () {
           }
         }
       }
-    } catch (_) { /* repli sur raw.githubusercontent.com */ }
+    } catch (_) {}
     const sep = URL_SCRIPT.includes('?') ? '&' : '?';
     const r = await fetch(URL_SCRIPT + sep + antiCache, { cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -2186,12 +2640,7 @@ lancer('MENU', function () {
     if (!v) throw new Error('version introuvable dans le fichier');
     return { version: v, date: dateDeSource(source) || dateCommit, source };
   }
-  async function versionDistante() {
-    const info = await telechargerInfoDistante();
-    return info.version;
-  }
 
-  /* ---------- Icône dans le bandeau ---------- */
   function couleurIconeMenu() {
     const refSpan = document.querySelector('#menu_horizontal a:not(#boutonBoiteOutils) span');
     if (!refSpan) return '#e9dcc0';
@@ -2238,9 +2687,6 @@ lancer('MENU', function () {
       }
     }
 
-    // Sur mobile, #menu_horizontal a une largeur calculée (6 items : 5 * 18% + 10% = 100%).
-    // Ajouter un 7e <li> fait passer la somme à 118% et renvoie le 7e item à la ligne !
-    // On ajuste donc dynamiquement les largeurs si le total dépasse la largeur de #menu_horizontal.
     if (aideLi && aideLi.parentElement === ul) {
       if (aideLi.nextElementSibling !== li) {
         ul.insertBefore(li, aideLi.nextElementSibling);
@@ -2253,7 +2699,6 @@ lancer('MENU', function () {
     const ulW = ul.getBoundingClientRect().width;
     const sumW = lis.reduce((acc, el) => acc + el.getBoundingClientRect().width, 0);
     if (ulW > 0 && sumW > ulW + 2) {
-      // Le premier item (#liBoutonRessource) est étroit (ex: 10%), les autres se partagent le reste équitablement
       const premier = lis[0];
       const autres = lis.slice(1);
       const wPremier = premier ? premier.getBoundingClientRect().width : 0;
@@ -2264,7 +2709,6 @@ lancer('MENU', function () {
     }
   }
 
-  /* ---------- Panneau (thème Fourmizzz, isolé dans un Shadow DOM) ---------- */
   const CSS = `
     :host { all: initial; }
     * { box-sizing: border-box; }
@@ -2404,7 +2848,6 @@ lancer('MENU', function () {
     }
   }
 
-  // Force le Loader à retélécharger et met à jour son cache immédiatement depuis la source fraîche (SHA ou anti-cache).
   async function forcer() {
     const bouton = $('forcer');
     bouton.disabled = true;
@@ -2449,7 +2892,7 @@ lancer('MENU', function () {
   function basculer() { if (hote && hote.style.display !== 'none') fermer(); else ouvrir(); }
 
   ajouterBouton();
-  setInterval(ajouterBouton, 1000);   // le jeu peut redessiner le menu
+  setInterval(ajouterBouton, 1000);
 });
 
 })();
