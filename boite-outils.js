@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.3.5
+// @version      1.3.4
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, menu Outils.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.3.5)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.3.4)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -2116,12 +2116,27 @@ lancer('MENU', function () {
   if (window.top !== window.self) return;
 
   const VERSION = '1.3.4';   // à garder identique à @version (sert quand le script tourne sans Loader)
+  const DATE_VERSION = '';   // optionnel : ex. '2026-12-12' ; si vide, utilise la date du cache/commit GitHub
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
   const URL_API_COMMITS = 'https://api.github.com/repos/Chutjetedis/Darkfourmis/commits/main';
   const CLE_CACHE_LOADER = 'fz_loader_boite:boite-outils.js';   // cache du Loader « Boîte à outils »
   const VALIDITE_LOADER = 2 * 60 * 1000;
 
-  /* ---------- Versions ---------- */
+  /* ---------- Versions & dates ---------- */
+  const formaterDateFr = (isoOrMs) => {
+    if (!isoOrMs) return '';
+    const d = typeof isoOrMs === 'number' ? new Date(isoOrMs) : new Date(String(isoOrMs));
+    if (Number.isNaN(d.getTime())) return String(isoOrMs);
+    return d.toLocaleString('fr-FR', {
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit'
+    });
+  };
+  const dateDeSource = (source) => {
+    const entete = (String(source).match(/\/\/\s*==UserScript==([\s\S]*?)\/\/\s*==\/UserScript==/) || [])[1] || '';
+    const m = entete.match(/^\s*\/\/\s*@(?:date|updated|versionDate)\s+(.+)/mi);
+    return m ? m[1].trim() : '';
+  };
   const versionDe = (source) => {
     const entete = (String(source).match(/\/\/\s*==UserScript==([\s\S]*?)\/\/\s*==\/UserScript==/) || [])[1] || '';
     const m = entete.match(/^\s*\/\/\s*@version\s+(\S+)/m);
@@ -2131,29 +2146,49 @@ lancer('MENU', function () {
     try { const c = JSON.parse(localStorage.getItem(CLE_CACHE_LOADER)); return c && typeof c.source === 'string' ? c : null; }
     catch (e) { return null; }
   };
-  const versionChargee = () => { const c = lireCacheLoader(); return (c && versionDe(c.source)) || VERSION; };
-  async function telechargerSourceDistante() {
+  const infoVersionChargee = () => {
+    const c = lireCacheLoader();
+    if (c) {
+      const v = versionDe(c.source) || VERSION;
+      const dSource = dateDeSource(c.source);
+      const d = dSource || (c.date ? formaterDateFr(c.date) : (DATE_VERSION ? formaterDateFr(DATE_VERSION) : ''));
+      return { version: v, date: d };
+    }
+    return { version: VERSION, date: DATE_VERSION ? formaterDateFr(DATE_VERSION) : '' };
+  };
+  const versionChargee = () => infoVersionChargee().version;
+  async function telechargerInfoDistante() {
     const antiCache = '_cb=' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    let dateCommit = '';
     try {
       const apiRes = await fetch(URL_API_COMMITS + '?' + antiCache, { cache: 'no-store' });
       if (apiRes.ok) {
         const apiJson = await apiRes.json();
+        const isoDate = apiJson?.commit?.committer?.date || apiJson?.commit?.author?.date || '';
+        if (isoDate) dateCommit = formaterDateFr(isoDate);
         if (apiJson && apiJson.sha) {
           const rawShaUrl = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/' + apiJson.sha + '/boite-outils.js?' + antiCache;
           const rSha = await fetch(rawShaUrl, { cache: 'no-store' });
-          if (rSha.ok) return await rSha.text();
+          if (rSha.ok) {
+            const source = await rSha.text();
+            const v = versionDe(source);
+            if (!v) throw new Error('version introuvable dans le fichier');
+            return { version: v, date: dateDeSource(source) || dateCommit, source };
+          }
         }
       }
     } catch (_) { /* repli sur raw.githubusercontent.com */ }
     const sep = URL_SCRIPT.includes('?') ? '&' : '?';
     const r = await fetch(URL_SCRIPT + sep + antiCache, { cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    return await r.text();
+    const source = await r.text();
+    const v = versionDe(source);
+    if (!v) throw new Error('version introuvable dans le fichier');
+    return { version: v, date: dateDeSource(source) || dateCommit, source };
   }
   async function versionDistante() {
-    const v = versionDe(await telechargerSourceDistante());
-    if (!v) throw new Error('version introuvable dans le fichier');
-    return v;
+    const info = await telechargerInfoDistante();
+    return info.version;
   }
 
   /* ---------- Icône dans le bandeau ---------- */
@@ -2288,8 +2323,8 @@ lancer('MENU', function () {
       <div class="entete"><strong class="titre">Boîte à outils</strong><button type="button" class="bouton fermer" id="fermer">Fermer</button></div>
       <div class="corps">
         <div class="bloc">
-          <div>Version chargée : <b id="vc"></b></div>
-          <div>Dernière version sur GitHub : <b id="vd">non vérifiée</b></div>
+          <div>Version chargée : <b id="vc"></b> <small class="statut" id="dc"></small></div>
+          <div>Dernière version sur GitHub : <b id="vd">non vérifiée</b> <small class="statut" id="dd"></small></div>
           <div class="statut" id="statut"></div>
           <div class="actions">
             <button type="button" class="bouton" id="verifier">Vérifier</button>
@@ -2358,10 +2393,11 @@ lancer('MENU', function () {
   async function verifier() {
     statut('Vérification…');
     try {
-      const v = await versionDistante();
-      $('vd').textContent = v;
-      statut(v === versionChargee() ? 'Tu as la dernière version.' : 'Une version différente est disponible : utilise « Forcer la mise à jour ».');
-      return v;
+      const info = await telechargerInfoDistante();
+      $('vd').textContent = info.version;
+      $('dd').textContent = info.date ? '(' + info.date + ')' : '';
+      statut(info.version === versionChargee() ? 'Tu as la dernière version.' : 'Une version différente est disponible : utilise « Forcer la mise à jour ».');
+      return info.version;
     } catch (e) {
       statut('Vérification impossible : ' + e.message, true);
       return null;
@@ -2373,12 +2409,11 @@ lancer('MENU', function () {
     const bouton = $('forcer');
     bouton.disabled = true;
     statut('Téléchargement de la dernière version sur GitHub…');
-    let sourceFraiche, v;
+    let info;
     try {
-      sourceFraiche = await telechargerSourceDistante();
-      v = versionDe(sourceFraiche);
-      if (!v) throw new Error('version introuvable dans le fichier');
-      $('vd').textContent = v;
+      info = await telechargerInfoDistante();
+      $('vd').textContent = info.version;
+      $('dd').textContent = info.date ? '(' + info.date + ')' : '';
     } catch (e) {
       statut('Vérification impossible : ' + e.message, true);
       bouton.disabled = false;
@@ -2386,12 +2421,12 @@ lancer('MENU', function () {
     }
     const cache = lireCacheLoader();
     if (!cache) {
-      statut('Aucun Loader détecté : la mise à jour passe par l\u2019extension Userscripts (version sur GitHub : ' + v + ').', true);
+      statut('Aucun Loader détecté : la mise à jour passe par l\u2019extension Userscripts (version sur GitHub : ' + info.version + ').', true);
       bouton.disabled = false;
       return;
     }
     try {
-      cache.source = sourceFraiche;
+      cache.source = info.source;
       cache.date = Date.now();
       localStorage.setItem(CLE_CACHE_LOADER, JSON.stringify(cache));
     } catch (e) {
@@ -2399,13 +2434,15 @@ lancer('MENU', function () {
       bouton.disabled = false;
       return;
     }
-    statut('Cache mis à jour (version ' + v + ') : rechargement…');
+    statut('Cache mis à jour (version ' + info.version + ') : rechargement…');
     setTimeout(() => location.reload(), 400);
   }
 
   function ouvrir() {
     if (!hote) construire();
-    $('vc').textContent = versionChargee();
+    const courante = infoVersionChargee();
+    $('vc').textContent = courante.version;
+    $('dc').textContent = courante.date ? '(' + courante.date + ')' : '';
     hote.style.display = '';
   }
   function fermer() { if (hote) hote.style.display = 'none'; }
