@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.3.5
-// @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, traceur et menu Outils.
+// @version      1.4.0
+// @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, traceur, fin de ponte et menu Outils.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
 // @downloadURL  https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.3.5)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.4.0)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -29,7 +29,9 @@
                                  Réglages : champs Terrain / Dôme à côté du bouton (défauts DEFAUT_TERRAIN, DEFAUT_DOME)
    MODULE 7 · EXPORT-ARMEE     Page Armée : bouton « Exporter armée » autonome (lieux, Armes/Bouclier, troupes, stats).
    MODULE 8 · TRACEUR            Mouvements, vacances/bannis et suivi d'alliance (menu Communauté).
-   MODULE 9 · MENU               Icône « Outils » dans le bandeau : activer/désactiver chaque module, version,
+   MODULE 9 · PONTE              Sous le bandeau : décompte à moins de 48 h, puis « Pontes finies ».
+                                 Heure de fin relevée à chaque passage sur la page de la Reine.
+   MODULE 10 · MENU              Icône « Outils » dans le bandeau : activer/désactiver chaque module, version,
                                  forcer la mise à jour par le Loader.
 
    ANCIENS SCRIPTS à désactiver dans Tampermonkey (sinon doublons) :
@@ -49,7 +51,8 @@ const MODULES = [
     {nom: "SUJETS-MEMBRES", icone: "📋", titre: "Sujets par membre", aide: "Un sujet de forum par membre d'alliance"},
     {nom: "REPLACER-ARMEE", icone: "🛡️", titre: "Replacer l'armée", aide: "Antisonde sur la page Armée"},
     {nom: "EXPORT-ARMEE", icone: "📤", titre: "Exporter armée", aide: "Export texte de l'armée"},
-    {nom: "TRACEUR", icone: "🔎", titre: "Traceur", aide: "Mouvements, vacances/bannis et suivi d'alliance"}
+    {nom: "TRACEUR", icone: "🔎", titre: "Traceur", aide: "Mouvements, vacances/bannis et suivi d'alliance"},
+    {nom: "PONTE", icone: "🥚", titre: "Fin de ponte", aide: "Message quand les pontes sont finies"}
 ];
 const CLE_MODULES = "fz_boite_modules";
 function lireDesactives() {
@@ -69,7 +72,7 @@ function lancer(nom, fonction) {
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   MODULE 1/9 · PREVISIONS — Prévisions de ressources
+   MODULE 1/10 · PREVISIONS — Prévisions de ressources
    ════════════════════════════════════════════════════════════════════════════ */
 lancer('PREVISIONS', function () {
     "use strict";
@@ -471,7 +474,7 @@ lancer('PREVISIONS', function () {
 }); // fin MODULE 1 · PREVISIONS
 
 /* ════════════════════════════════════════════════════════════════════════════
-   MODULE 2/9 · ARRIVEES — Arrivées & lieu des attaques
+   MODULE 2/10 · ARRIVEES — Arrivées & lieu des attaques
    ════════════════════════════════════════════════════════════════════════════ */
 lancer('ARRIVEES', function () {
     "use strict";
@@ -647,7 +650,7 @@ lancer('ARRIVEES', function () {
 }); // fin MODULE 2 · ARRIVEES
 
 /* ════════════════════════════════════════════════════════════════════════════
-   MODULE 3/9 · BARRE-OUTILS — Barre d'outils chat & messagerie
+   MODULE 3/10 · BARRE-OUTILS — Barre d'outils chat & messagerie
    ════════════════════════════════════════════════════════════════════════════ */
 lancer('BARRE-OUTILS', function () {
     "use strict";
@@ -833,7 +836,7 @@ lancer('BARRE-OUTILS', function () {
 }); // fin MODULE 3 · BARRE-OUTILS
 
 /* ════════════════════════════════════════════════════════════════════════════
-   MODULE 4/9 · ANALYSEUR-CHASSE — Analyseur de chasse
+   MODULE 4/10 · ANALYSEUR-CHASSE — Analyseur de chasse
    ════════════════════════════════════════════════════════════════════════════ */
 lancer('ANALYSEUR-CHASSE', function () {
 'use strict';
@@ -1248,7 +1251,7 @@ addButtons();
 }); // fin MODULE 4 · ANALYSEUR-CHASSE
 
 /* ════════════════════════════════════════════════════════════════════════════
-   MODULE 5/9 · SUJETS-MEMBRES — Sujets par membre d'alliance
+   MODULE 5/10 · SUJETS-MEMBRES — Sujets par membre d'alliance
    ════════════════════════════════════════════════════════════════════════════ */
 lancer('SUJETS-MEMBRES', function () {
   'use strict';
@@ -1473,7 +1476,7 @@ lancer('SUJETS-MEMBRES', function () {
 }); // fin MODULE 5 · SUJETS-MEMBRES
 
 /* ══════════════════════════════════════════════════════════════════════
-   MODULE 6/9 · REPLACER-ARMEE — Bouton « Replacer l'armée » (page Armée)
+   MODULE 6/10 · REPLACER-ARMEE — Bouton « Replacer l'armée » (page Armée)
    ══════════════════════════════════════════════════════════════════════ */
 lancer('REPLACER-ARMEE', function () {
   'use strict';
@@ -1617,7 +1620,7 @@ lancer('REPLACER-ARMEE', function () {
 });
 
 /* ══════════════════════════════════════════════════════════════════════
-   MODULE 7/9 · EXPORT-ARMEE — Export autonome de l'armée (page Armée)
+   MODULE 7/10 · EXPORT-ARMEE — Export autonome de l'armée (page Armée)
    ══════════════════════════════════════════════════════════════════════ */
 lancer('EXPORT-ARMEE', function () {
   'use strict';
@@ -1998,7 +2001,7 @@ lancer('EXPORT-ARMEE', function () {
 });
 
 /* ══════════════════════════════════════════════════════════════════════
-   MODULE 8/9 · TRACEUR — Mouvements, vacances/bannis et suivi d'alliance
+   MODULE 8/10 · TRACEUR — Mouvements, vacances/bannis et suivi d'alliance
    ══════════════════════════════════════════════════════════════════════ */
 lancer('TRACEUR', function () {
   'use strict';
@@ -2564,14 +2567,77 @@ lancer('TRACEUR', function () {
   new MutationObserver(ajouterAuMenu).observe(document.body, { childList: true, subtree: true });
 }); // fin MODULE 8 · TRACEUR
 
+/* ════════════════════════════════════════════════════════════════════════════
+   MODULE 9/10 · PONTE — Décompte et fin des pontes
+   ════════════════════════════════════════════════════════════════════════════ */
+lancer('PONTE', function () {
+    "use strict";
+    if (window.top !== window.self) return;
+    const pseudo = document.querySelector("#pseudo")?.textContent.trim();
+    if (!pseudo) return;
+    const CLE = "fz_ponte_fin:" + pseudo;
+    const lire = () => { try { return Number(localStorage.getItem(CLE)) || 0; } catch (e) { return 0; } };
+    const ecrire = (v) => { try { localStorage.setItem(CLE, String(v)); } catch (e) {} };
+
+    // Sur la page de la Reine : on retient la fin du compte à rebours le plus long.
+    if (location.pathname.toLowerCase().endsWith("/reine.php")) {
+        let max = 0;
+        for (const sc of document.querySelectorAll("script")) {
+            for (const m of sc.textContent.matchAll(/reste\((\d+)\s*,/g)) max = Math.max(max, Number(m[1]));
+        }
+        if (max > 0) ecrire(Date.now() + max * 1000);
+        else if (lire() > Date.now()) ecrire(Date.now()); // plus aucune ponte affichée
+    }
+
+    let boite = null;
+    // Colle le message juste sous le menu du haut, sans décaler la page.
+    function placer() {
+        const menu = document.getElementById("menu_horizontal");
+        const bas = menu ? menu.getBoundingClientRect().bottom + window.scrollY : 80;
+        boite.style.top = (bas + 3) + "px";
+    }
+    function duree(ms) {
+        const t = Math.ceil(ms / 1000);
+        const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
+        return (h ? h + " h " : "") + String(m).padStart(2, "0") + " min " + String(sec).padStart(2, "0") + " s";
+    }
+    function verifier() {
+        const fin = lire();
+        const reste = fin - Date.now();
+        // Rien à afficher sans ponte connue, ou s’il reste 48 h ou plus.
+        if (!fin || reste >= 48 * 3600 * 1000) { boite?.remove(); boite = null; return; }
+        const finie = reste <= 0;
+        if (!boite) {
+            boite = document.createElement("div");
+            boite.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:65vw;padding:1px 7px;font-size:10.5px;line-height:15px;font-weight:bold;text-align:center;color:#fff;border-radius:6px;z-index:9999;";
+            const lien = document.createElement("a");
+            lien.href = "/Reine.php";
+            lien.style.color = "#fff";
+            const fermer = document.createElement("button");
+            fermer.type = "button";
+            fermer.textContent = "✕";
+            fermer.style.cssText = "margin-left:6px;cursor:pointer;font-size:10px;padding:0 5px;line-height:14px;";
+            fermer.onclick = () => { ecrire(0); verifier(); };
+            boite.append(lien, fermer);
+            document.body.appendChild(boite);
+        }
+        boite.firstChild.textContent = finie ? "🥚 Pontes finies ! Relancer" : "🥚 Fin des pontes dans " + duree(reste);
+        boite.lastChild.style.display = finie ? "" : "none";
+        boite.style.background = finie ? "#b3261e" : "#4a4d3c";
+        placer();
+    }
+    verifier();
+    setInterval(verifier, 1000);
+}); // fin MODULE PONTE
+
 /* ══════════════════════════════════════════════════════════════════════
-   MODULE 9/9 · MENU — Icône « Outils » dans le bandeau
+   MODULE 10/10 · MENU — Icône « Outils » dans le bandeau
    ══════════════════════════════════════════════════════════════════════ */
 lancer('MENU', function () {
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.3.5';
+  const VERSION = '1.4.0';
   const DATE_VERSION = '';
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
   const URL_API_COMMITS = 'https://api.github.com/repos/Chutjetedis/Darkfourmis/commits/main';
