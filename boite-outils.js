@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.4.0
+// @version      1.5.0
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, traceur, fin de ponte et menu Outils.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.4.0)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.5.0)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -52,12 +52,16 @@ const MODULES = [
     {nom: "REPLACER-ARMEE", icone: "🛡️", titre: "Replacer l'armée", aide: "Antisonde sur la page Armée"},
     {nom: "EXPORT-ARMEE", icone: "📤", titre: "Exporter armée", aide: "Export texte de l'armée"},
     {nom: "TRACEUR", icone: "🔎", titre: "Traceur", aide: "Mouvements, vacances/bannis et suivi d'alliance"},
-    {nom: "PONTE", icone: "🥚", titre: "Fin de ponte", aide: "Bandeau d’alerte 48 h avant la fin des pontes"}
+    {nom: "PONTE", icone: "🥚", titre: "Fin de ponte", aide: "Bandeau d’alerte 48 h avant la fin des pontes"},
+    {nom: "AUTO-OUVRIERES", icone: "🐜", titre: "Validation auto des ouvrières", aide: "Page Ressources : clique « Valider » à ta place"}
 ];
 const CLE_MODULES = "fz_boite_modules";
 function lireDesactives() {
-    try { const d = JSON.parse(localStorage.getItem(CLE_MODULES)); return d && typeof d === "object" ? d : {}; }
-    catch (e) { return {}; }
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(CLE_MODULES)); } catch (e) {}
+    if (!d || typeof d !== "object") d = {};
+    if (!("AUTO-OUVRIERES" in d)) d["AUTO-OUVRIERES"] = true; // coupée par défaut
+    return d;
 }
 function ecrireDesactives(d) { try { localStorage.setItem(CLE_MODULES, JSON.stringify(d)); } catch (e) {} }
 
@@ -395,7 +399,7 @@ lancer('PREVISIONS', function () {
 
     /* ---------- Ressources : ouvrières sur 100 % du terrain ---------- */
     const DELAI_VALIDATION = 1000;
-    const AUTO_VALIDER = true;
+    const AUTO_VALIDER = !lireDesactives()["AUTO-OUVRIERES"]; // réglable dans « Outils »
     function ajusterOuvrieres(stock) {
         const nour = document.querySelector("#RecolteNourriture"), mat = document.querySelector("#RecolteMateriaux");
         if (!nour || !mat) return;
@@ -2637,7 +2641,7 @@ lancer('MENU', function () {
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
   const DATE_VERSION = '';
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
   const URL_API_COMMITS = 'https://api.github.com/repos/Chutjetedis/Darkfourmis/commits/main';
@@ -2883,7 +2887,7 @@ lancer('MENU', function () {
       coche.checked = !desactives[m.nom];
       coche.addEventListener('change', () => {
         const d = lireDesactives();
-        if (coche.checked) delete d[m.nom]; else d[m.nom] = true;
+        d[m.nom] = !coche.checked;
         ecrireDesactives(d);
         const note = $('note');
         note.textContent = 'Changement enregistré : recharge la page pour l\u2019appliquer.';
