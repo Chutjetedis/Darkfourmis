@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.2.6
-// @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée.
+// @version      1.3.1
+// @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, menu Outils.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
 // @downloadURL  https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
@@ -28,6 +28,8 @@
    MODULE 6 · REPLACER-ARMEE     Page Armée : bouton « Replacer l'armée » (antisonde, repris d'Outiiil).
                                  Réglages : champs Terrain / Dôme à côté du bouton (défauts DEFAUT_TERRAIN, DEFAUT_DOME)
    MODULE 7 · EXPORT-ARMEE     Page Armée : bouton « Exporter armée » autonome (lieux, Armes/Bouclier, troupes, stats).
+   MODULE 8 · MENU             Icône « Outils » dans le bandeau : activer/désactiver chaque module, version,
+                                 forcer la mise à jour par le Loader.
 
    ANCIENS SCRIPTS à désactiver dans Tampermonkey (sinon doublons) :
    Prévisions de ressources, Arrivées & lieu des attaques, Barre d'outils chat & messagerie,
@@ -37,8 +39,29 @@
 (function () {
 "use strict";
 
-// Lance un module en isolant ses erreurs.
+// Modules que l'on peut activer / désactiver depuis le menu « Outils » (le menu lui-même reste toujours actif).
+const MODULES = [
+    {nom: "PREVISIONS", icone: "📈", titre: "Prévisions", aide: "Famine, entrepôt plein, « disponible dans… »"},
+    {nom: "ARRIVEES", icone: "⚔️", titre: "Arrivées", aide: "Lieu et heure d'arrivée des attaques et chasses"},
+    {nom: "BARRE-OUTILS", icone: "✏️", titre: "Barre d'outils", aide: "Mise en forme du chat et de la messagerie"},
+    {nom: "ANALYSEUR-CHASSE", icone: "🔍", titre: "Analyseur de chasse", aide: "Bouton « Analyser la chasse »"},
+    {nom: "SUJETS-MEMBRES", icone: "📋", titre: "Sujets par membre", aide: "Un sujet de forum par membre d'alliance"},
+    {nom: "REPLACER-ARMEE", icone: "🛡️", titre: "Replacer l'armée", aide: "Antisonde sur la page Armée"},
+    {nom: "EXPORT-ARMEE", icone: "📤", titre: "Exporter l'armée", aide: "Export texte de l'armée"}
+];
+const CLE_MODULES = "fz_boite_modules";
+function lireDesactives() {
+    try { const d = JSON.parse(localStorage.getItem(CLE_MODULES)); return d && typeof d === "object" ? d : {}; }
+    catch (e) { return {}; }
+}
+function ecrireDesactives(d) { try { localStorage.setItem(CLE_MODULES, JSON.stringify(d)); } catch (e) {} }
+
+// Lance un module en isolant ses erreurs (sauf s'il a été désactivé dans le menu « Outils »).
 function lancer(nom, fonction) {
+    if (MODULES.some((m) => m.nom === nom) && lireDesactives()[nom]) {
+        console.info("[Fourmizzz - Boîte à outils] module " + nom + " désactivé (menu Outils)");
+        return;
+    }
     try { fonction(); }
     catch (e) { console.error("[Fourmizzz - Boîte à outils] module " + nom + " :", e); }
 }
@@ -2078,6 +2101,239 @@ lancer('EXPORT-ARMEE', function () {
   };
   construireUi();
   observerBouton();
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+   MODULE 8/8 · MENU — Icône « Outils » dans le bandeau
+   Ouvre un panneau (thème Fourmizzz) : activer/désactiver chaque module,
+   voir la version chargée, vérifier la dernière version sur GitHub et
+   forcer la mise à jour par le Loader.
+   Réglages : liste MODULES (en haut du script), URL_SCRIPT ci-dessous.
+   ══════════════════════════════════════════════════════════════════════ */
+lancer('MENU', function () {
+  'use strict';
+  if (window.top !== window.self) return;
+
+  const VERSION = '1.3.1';   // à garder identique à @version (sert quand le script tourne sans Loader)
+  const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
+  const CLE_CACHE_LOADER = 'fz_loader_boite:boite-outils.js';   // cache du Loader « Boîte à outils »
+  const VALIDITE_LOADER = 15 * 60 * 1000;
+
+  /* ---------- Versions ---------- */
+  const versionDe = (source) => {
+    const entete = (String(source).match(/\/\/\s*==UserScript==([\s\S]*?)\/\/\s*==\/UserScript==/) || [])[1] || '';
+    const m = entete.match(/^\s*\/\/\s*@version\s+(\S+)/m);
+    return m ? m[1] : null;
+  };
+  const lireCacheLoader = () => {
+    try { const c = JSON.parse(localStorage.getItem(CLE_CACHE_LOADER)); return c && typeof c.source === 'string' ? c : null; }
+    catch (e) { return null; }
+  };
+  const versionChargee = () => { const c = lireCacheLoader(); return (c && versionDe(c.source)) || VERSION; };
+  async function versionDistante() {
+    const r = await fetch(URL_SCRIPT + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const v = versionDe(await r.text());
+    if (!v) throw new Error('version introuvable dans le fichier');
+    return v;
+  }
+
+  /* ---------- Icône dans le bandeau ---------- */
+  const SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
+    "<path d='M22 20v-6a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v6' fill='none' stroke='#e9dcc0' stroke-width='5' stroke-linejoin='round'/>" +
+    "<rect x='6' y='20' width='52' height='34' rx='6' fill='#e9dcc0'/><rect x='6' y='34' width='52' height='4' fill='#7a6a45'/>" +
+    "<rect x='27' y='31' width='10' height='10' rx='2' fill='#7a6a45'/></svg>";
+  const ICONE = 'data:image/svg+xml,' + encodeURIComponent(SVG);
+
+  function ajouterBouton() {
+    const ul = document.getElementById('menu_horizontal');
+    if (!ul || document.getElementById('boutonBoiteOutils')) return;
+    const li = document.createElement('li');
+    li.style.cssText = 'width:auto;float:none;flex-grow:1';
+    const a = document.createElement('a');
+    a.id = 'boutonBoiteOutils';
+    a.href = '#';
+    const span = document.createElement('span');
+    span.style.background = 'url("' + ICONE + '") center / contain no-repeat';
+    a.append(span, ' Outils');
+    a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); basculer(); });
+    li.appendChild(a);
+    ul.appendChild(li);
+  }
+
+  /* ---------- Panneau (thème Fourmizzz, isolé dans un Shadow DOM) ---------- */
+  const CSS = `
+    :host { all: initial; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    .fond { position: fixed; inset: 0; z-index: 2147483645; background: rgba(0,0,0,.35); }
+    .panneau {
+      position: fixed; top: 4vh; left: 0; right: 0; margin: 0 auto; width: 92vw; max-width: 520px; max-height: 88vh;
+      z-index: 2147483646; display: flex; flex-direction: column; overflow: hidden;
+      background: radial-gradient(ellipse at top, #ead4a0, transparent 80%), linear-gradient(145deg, #dfc28a, #bc9455);
+      color: #38240e; border: 2px solid #88602c; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.45);
+      font: 15px Arial, sans-serif; text-align: left;
+    }
+    .entete { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 10px 85px; }
+    .titre {
+      background: linear-gradient(180deg, #f4d58b, #d6a54b 48%, #b78330); border: 1px solid #88602c; border-radius: 30px;
+      padding: 7px 20px; min-width: 55%; font-size: 15px; font-weight: 600; text-align: center; text-transform: uppercase;
+      box-shadow: inset 0 1px 2px #ffffff90, inset 0 -1px 3px #00000015, 0 3px 5px #67491d50;
+    }
+    .bouton {
+      background: linear-gradient(180deg, #f5d99b, #c99b4e); color: #38240e; border: 1px solid #88602c; border-radius: 8px;
+      padding: 7px 12px; font: 600 13px Arial, sans-serif; cursor: pointer;
+      box-shadow: inset 0 1px 2px #ffffff90, inset 0 -1px 3px #00000015, 0 3px 5px #67491d50;
+    }
+    .bouton:active { transform: translateY(1px); }
+    .bouton[disabled] { opacity: .6; }
+    .fermer { position: absolute; right: 10px; }
+    .corps { overflow: auto; min-height: 0; padding: 10px; }
+    .bloc { padding: 10px; margin: 0 0 10px; border-radius: 10px; background: #d3ac65; border-left: 4px solid #69a849; line-height: 1.6; }
+    .module {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border-radius: 10px;
+      background: linear-gradient(150deg, #f3dba3, #d3ac65); border: 1px solid #b89a5e; box-shadow: inset 0 1px 2px #ffffff90;
+    }
+    .icone { flex: none; width: 34px; text-align: center; font-size: 26px; line-height: 1; }
+    .texte { flex: 1; min-width: 0; }
+    .texte b { display: block; }
+    .texte small { color: #725d34; }
+    .interrupteur {
+      -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 46px; height: 26px; margin: 0;
+      border-radius: 13px; border: 1px solid #88602c; cursor: pointer;
+      background: linear-gradient(180deg, #e5d0a6, #c9b083, #ad9366);
+    }
+    .interrupteur::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
+      background: #fff4d9; border: 1px solid #88602c; transition: left .15s;
+    }
+    .interrupteur:checked { background: linear-gradient(180deg, #a5d17c, #69a849 48%, #488333); }
+    .interrupteur:checked::after { left: 22px; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0 2px; }
+    .statut, .note { color: #725d34; font-size: 13px; }
+    .note { margin: 8px 0; }
+    .alerte { color: #a32d46; }
+  `;
+  const HTML = `
+    <div class="fond" id="fond"></div>
+    <section class="panneau">
+      <div class="entete"><strong class="titre">Boîte à outils</strong><button type="button" class="bouton fermer" id="fermer">Fermer</button></div>
+      <div class="corps">
+        <div class="bloc">
+          <div>Version chargée : <b id="vc"></b></div>
+          <div>Dernière version sur GitHub : <b id="vd">non vérifiée</b></div>
+          <div class="statut" id="statut"></div>
+          <div class="actions">
+            <button type="button" class="bouton" id="verifier">Vérifier</button>
+            <button type="button" class="bouton" id="forcer">Forcer la mise à jour</button>
+          </div>
+        </div>
+        <div id="liste"></div>
+        <p class="note" id="note">Coche ou décoche un outil : le changement s'applique après rechargement de la page.</p>
+        <div class="actions"><button type="button" class="bouton" id="recharger">Recharger la page</button></div>
+      </div>
+    </section>`;
+
+  let hote = null, racine = null;
+  const $ = (id) => racine.getElementById(id);
+
+  function statut(texte, erreur) {
+    const s = $('statut');
+    s.textContent = texte || '';
+    s.className = 'statut' + (erreur ? ' alerte' : '');
+  }
+
+  function construire() {
+    hote = document.createElement('div');
+    document.body.appendChild(hote);
+    racine = hote.attachShadow({ mode: 'open' });
+    racine.innerHTML = '<style>' + CSS + '</style>' + HTML;
+
+    const liste = $('liste');
+    const desactives = lireDesactives();
+    for (const m of MODULES) {
+      const ligne = document.createElement('label');
+      ligne.className = 'module';
+      const icone = document.createElement('span');
+      icone.className = 'icone';
+      icone.textContent = m.icone;
+      const texte = document.createElement('span');
+      texte.className = 'texte';
+      const nom = document.createElement('b');
+      nom.textContent = m.titre;
+      const aide = document.createElement('small');
+      aide.textContent = m.aide;
+      texte.append(nom, aide);
+      const coche = document.createElement('input');
+      coche.type = 'checkbox';
+      coche.className = 'interrupteur';
+      coche.checked = !desactives[m.nom];
+      coche.addEventListener('change', () => {
+        const d = lireDesactives();
+        if (coche.checked) delete d[m.nom]; else d[m.nom] = true;
+        ecrireDesactives(d);
+        const note = $('note');
+        note.textContent = 'Changement enregistré : recharge la page pour l\u2019appliquer.';
+        note.className = 'note alerte';
+      });
+      ligne.append(icone, texte, coche);
+      liste.appendChild(ligne);
+    }
+
+    $('fermer').addEventListener('click', fermer);
+    $('fond').addEventListener('click', fermer);
+    $('recharger').addEventListener('click', () => location.reload());
+    $('verifier').addEventListener('click', verifier);
+    $('forcer').addEventListener('click', forcer);
+  }
+
+  async function verifier() {
+    statut('Vérification…');
+    try {
+      const v = await versionDistante();
+      $('vd').textContent = v;
+      statut(v === versionChargee() ? 'Tu as la dernière version.' : 'Une version différente est disponible : utilise « Forcer la mise à jour ».');
+      return v;
+    } catch (e) {
+      statut('Vérification impossible : ' + e.message, true);
+      return null;
+    }
+  }
+
+  // Force le Loader à retélécharger : on rend son cache « périmé » (le code reste en secours si GitHub ne répond pas).
+  async function forcer() {
+    const bouton = $('forcer');
+    bouton.disabled = true;
+    const v = await verifier();
+    if (!v) { bouton.disabled = false; return; }
+    const cache = lireCacheLoader();
+    if (!cache) {
+      statut('Aucun Loader détecté : la mise à jour passe par l\u2019extension Userscripts (version sur GitHub : ' + v + ').', true);
+      bouton.disabled = false;
+      return;
+    }
+    try {
+      cache.date = Date.now() - VALIDITE_LOADER - 5 * 60 * 1000;
+      localStorage.setItem(CLE_CACHE_LOADER, JSON.stringify(cache));
+    } catch (e) {
+      statut('Impossible de préparer la mise à jour : ' + e.message, true);
+      bouton.disabled = false;
+      return;
+    }
+    statut('Mise à jour demandée au Loader (version ' + v + ') : rechargement…');
+    setTimeout(() => location.reload(), 700);
+  }
+
+  function ouvrir() {
+    if (!hote) construire();
+    $('vc').textContent = versionChargee();
+    hote.style.display = '';
+  }
+  function fermer() { if (hote) hote.style.display = 'none'; }
+  function basculer() { if (hote && hote.style.display !== 'none') fermer(); else ouvrir(); }
+
+  ajouterBouton();
+  setInterval(ajouterBouton, 1000);   // le jeu peut redessiner le menu
 });
 
 })();
