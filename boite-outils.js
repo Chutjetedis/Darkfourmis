@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.2.1
+// @version      1.2.2
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
@@ -2023,16 +2023,16 @@ lancer('EXPORT-ARMEE', function () {
       premiereCellule.style.position = 'relative';
 
       const racine = document.createElement('div');
-      racine.style.cssText = 'position:absolute;top:1.5px;right:2px;font:11px Arial,sans-serif;color:#222;z-index:99999;';
+      racine.style.cssText = 'position:absolute;top:0;right:0;margin:0;padding:0;line-height:0;font:11px Arial,sans-serif;color:#222;z-index:99999;';
 
       const ouvrir = document.createElement('button');
       ouvrir.type = 'button';
       ouvrir.textContent = 'Export armée';
-      ouvrir.style.cssText = 'padding:2px 7px;font-size:11px;line-height:1.2;cursor:pointer;';
+      ouvrir.style.cssText = 'margin:0;padding:0 6px;height:16px;font-size:11px;line-height:14px;border-radius:0;cursor:pointer;';
 
       const panneau = document.createElement('div');
       panneau.style.cssText =
-        'display:none;position:absolute;right:0;top:100%;margin-top:2px;background:#fff;border:1px solid #888;padding:8px;width:340px;max-width:90vw;box-shadow:0 2px 8px rgba(0,0,0,.3);text-align:left;font-weight:normal;';
+        'display:none;position:absolute;right:0;top:100%;margin-top:2px;line-height:normal;background:#fff;border:1px solid #888;padding:8px;width:340px;max-width:90vw;box-shadow:0 2px 8px rgba(0,0,0,.3);text-align:left;font-weight:normal;';
 
       const zone = document.createElement('textarea');
       zone.readOnly = true;
