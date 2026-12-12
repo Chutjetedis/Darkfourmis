@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.3.5
+// @version      1.3.4
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, menu Outils.
 // @match        *://*.fourmizzz.fr/*
 // @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
@@ -12,7 +12,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.3.5)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.3.4)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -2150,53 +2150,43 @@ lancer('MENU', function () {
     const ul = document.getElementById('menu_horizontal');
     if (!ul) return;
 
-    // On cherche d'abord le lien "Aide" directement dans #menu_horizontal (peu importe sa structure : li, div, a, etc.)
-    const liens = [...ul.querySelectorAll('a')];
-    const aideA = liens.find((el) => /aide/i.test((el.textContent || '') + ' ' + (el.getAttribute('href') || '') + ' ' + (el.getAttribute('title') || '')));
-    // L'item direct sous #menu_horizontal qui contient "Aide"
-    let aideItem = aideA;
-    while (aideItem && aideItem.parentElement !== ul) aideItem = aideItem.parentElement;
-
-    let li = document.getElementById('boutonBoiteOutils')?.closest('li') || document.getElementById('boutonBoiteOutils');
+    const aideLi = document.getElementById('boutonAide')?.closest('li') || ul.lastElementChild;
+    let li = document.getElementById('boutonBoiteOutils')?.closest('li');
     if (!li) {
-      const tag = aideItem ? aideItem.tagName.toLowerCase() : 'li';
-      li = document.createElement(tag === 'a' ? 'span' : tag);
-      // Copie la classe de l'item Aide pour hériter exactement du layout mobile/desktop du jeu (width, flex, float, height...)
-      if (aideItem && aideItem.className) li.className = aideItem.className;
+      li = document.createElement('li');
       const a = document.createElement('a');
       a.id = 'boutonBoiteOutils';
       a.href = '#';
-      if (aideA && aideA.className) a.className = aideA.className;
       const span = document.createElement('span');
-      span.style.cssText = 'display:inline-block;background:url("' + ICONE + '") center / contain no-repeat;';
-      if (aideA) {
-        const aideSpan = aideA.querySelector('span, img');
-        if (aideSpan) {
-          const cs = getComputedStyle(aideSpan);
-          if (cs.width && cs.width !== '0px') span.style.width = cs.width;
-          if (cs.height && cs.height !== '0px') span.style.height = cs.height;
-          if (cs.display && cs.display !== 'inline') span.style.display = cs.display;
-          if (cs.margin) span.style.margin = cs.margin;
-        }
-      }
+      span.style.cssText = 'background:url("' + ICONE + '") center / contain no-repeat !important;';
       a.append(span, document.createTextNode('Outils'));
       a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); basculer(); });
       li.appendChild(a);
     }
 
-    // Repositionnement systématique si le jeu a réorganisé #menu_horizontal
-    if (aideItem && aideItem.parentElement === ul) {
-      if (aideItem.nextElementSibling !== li) {
-        ul.insertBefore(li, aideItem.nextElementSibling);
-      }
-    } else if (ul.children.length >= 2) {
-      // Secours : avant le dernier élément (l'icône de compte tout à droite)
-      const dernier = ul.lastElementChild;
-      if (dernier !== li && dernier.previousElementSibling !== li) {
-        ul.insertBefore(li, dernier);
+    // Sur mobile, #menu_horizontal a une largeur calculée (6 items : 5 * 18% + 10% = 100%).
+    // Ajouter un 7e <li> fait passer la somme à 118% et renvoie le 7e item à la ligne !
+    // On ajuste donc dynamiquement les largeurs si le total dépasse la largeur de #menu_horizontal.
+    if (aideLi && aideLi.parentElement === ul) {
+      if (aideLi.nextElementSibling !== li) {
+        ul.insertBefore(li, aideLi.nextElementSibling);
       }
     } else if (!li.parentElement) {
       ul.appendChild(li);
+    }
+
+    const lis = [...ul.children].filter((el) => el.tagName === 'LI');
+    const ulW = ul.getBoundingClientRect().width;
+    const sumW = lis.reduce((acc, el) => acc + el.getBoundingClientRect().width, 0);
+    if (ulW > 0 && sumW > ulW + 2) {
+      // Le premier item (#liBoutonRessource) est étroit (ex: 10%), les autres se partagent le reste équitablement
+      const premier = lis[0];
+      const autres = lis.slice(1);
+      const wPremier = premier ? premier.getBoundingClientRect().width : 0;
+      const pctPremier = premier && wPremier > 0 && wPremier < ulW * 0.15 ? (wPremier / ulW) * 100 : (100 / lis.length);
+      const pctAutre = (100 - pctPremier) / autres.length;
+      if (premier) premier.style.setProperty('width', pctPremier.toFixed(3) + '%', 'important');
+      autres.forEach((el) => el.style.setProperty('width', pctAutre.toFixed(3) + '%', 'important'));
     }
   }
 
