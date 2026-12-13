@@ -1,19 +1,17 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.5.0
+// @version      1.6.0
 // @author       Darkfourmis
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions de ressources, arrivées des attaques, barre d'outils du chat, analyseur de chasse, sujets par membre, bouton Replacer l'armée, export armée, traceur, fin de ponte et menu Outils.
 // @match        *://*.fourmizzz.fr/*
-// @updateURL    https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
-// @downloadURL  https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js
 // @run-at       document-end
 // @noframes
 // @grant        none
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.5.0)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.6.0)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -47,14 +45,15 @@
 const MODULES = [
     {nom: "PREVISIONS", icone: "📈", titre: "Prévisions", aide: "Famine, entrepôt plein, « disponible dans… »"},
     {nom: "ARRIVEES", icone: "⚔️", titre: "Arrivées", aide: "Lieu et heure d'arrivée des attaques et chasses"},
-    {nom: "BARRE-OUTILS", icone: "✏️", titre: "Barre d'outils", aide: "Mise en forme du chat et de la messagerie"},
+    {nom: "BARRE-OUTILS", icone: "✏️", titre: "Mise en forme des messages", aide: "Mise en forme du chat et de la messagerie"},
     {nom: "ANALYSEUR-CHASSE", icone: "🔍", titre: "Analyseur de chasse", aide: "Bouton « Analyser la chasse »"},
-    {nom: "SUJETS-MEMBRES", icone: "📋", titre: "Sujets par membre", aide: "Un sujet de forum par membre d'alliance"},
+    {nom: "SUJETS-MEMBRES", icone: "📋", titre: "Préparation de guerre", aide: "Crée un sujet par membre sur le forum"},
     {nom: "REPLACER-ARMEE", icone: "🛡️", titre: "Replacer l'armée", aide: "Antisonde sur la page Armée"},
     {nom: "EXPORT-ARMEE", icone: "📤", titre: "Exporter armée", aide: "Export texte de l'armée"},
     {nom: "TRACEUR", icone: "🔎", titre: "Traceur", aide: "Mouvements, vacances/bannis et suivi d'alliance"},
     {nom: "PONTE", icone: "🥚", titre: "Fin de ponte", aide: "Bandeau d’alerte 48 h avant la fin des pontes"},
-    {nom: "AUTO-OUVRIERES", icone: "🐜", titre: "Validation auto des ouvrières", aide: "Page Ressources : clique « Valider » à ta place"}
+    {nom: "AUTO-OUVRIERES", icone: "🐜", titre: "Validation auto des ouvrières", aide: "Page Ressources : clique « Valider » à ta place"},
+    {nom: "INSPECTEUR", icone: "🧰", titre: "Inspecteur de page", aide: "Copie les infos pour créer ou corriger un script"}
 ];
 const CLE_MODULES = "fz_boite_modules";
 function lireDesactives() {
@@ -62,6 +61,7 @@ function lireDesactives() {
     try { d = JSON.parse(localStorage.getItem(CLE_MODULES)); } catch (e) {}
     if (!d || typeof d !== "object") d = {};
     if (!("AUTO-OUVRIERES" in d)) d["AUTO-OUVRIERES"] = true; // coupée par défaut
+    if (!("INSPECTEUR" in d)) d["INSPECTEUR"] = true;
     return d;
 }
 function ecrireDesactives(d) { try { localStorage.setItem(CLE_MODULES, JSON.stringify(d)); } catch (e) {} }
@@ -494,6 +494,8 @@ lancer('ARRIVEES', function () {
     const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
     const hhmm = (d) => p2(d.getHours()) + "h" + p2(d.getMinutes());
     const dateLongue = (d) => d.getDate() + " " + MOIS[d.getMonth()] + " à " + hhmm(d) + "m" + p2(d.getSeconds()) + "s";
+    // Heure seule si c'est aujourd'hui, sinon avec la date.
+    const court = (d) => (d.toDateString() === new Date().toDateString() ? "" : d.getDate() + "/" + p2(d.getMonth() + 1) + " ") + hhmm(d) + "m" + p2(d.getSeconds()) + "s";
     const heureRC = (d) => { const r = new Date(d.getTime() + 60000); r.setSeconds(0, 0); return r; };
 
     function lireEtat() {
@@ -521,6 +523,26 @@ lancer('ARRIVEES', function () {
         etat.attente.push({cible: norm(cible), t: Date.now(), lieu: libelleLieu(valeurLieu, formulaire)});
         ecrireEtat(etat);
     }
+
+    // Flood : un seul clic sur le bouton vaut pour toutes les attaques sur la cible.
+    let dernierFlood = 0;
+    function capterFlood(e) {
+        const bouton = e.target?.closest?.("#fz_lanceFlood");
+        if (!bouton || Date.now() - dernierFlood < 1000) return;
+        const form = bouton.closest("form") || document.getElementById("formulaireChoixArmee") || document;
+        const champLieu = form.querySelector("#lieu, [name='lieu']") || document.getElementById("lieu");
+        const champCible = form.querySelector("input[name='pseudoCible'], #pseudoCible") || document.querySelector("input[name='pseudoCible'], #pseudoCible");
+        let cible = champCible?.value.trim() || new URLSearchParams(location.search).get("Attaquer") || "";
+        if (!cible) cible = /attaquer\s+(.+?)\s*!?\s*$/i.exec(document.querySelector("#centre h1, #centre h2")?.textContent || "")?.[1] || "";
+        if (!cible || !champLieu || champLieu.value === "") return;
+        dernierFlood = Date.now();
+        const etat = lireEtat();
+        etat.attente = etat.attente.filter((r) => r.t > Date.now() - EXPIRATION_ATTENTE && !(r.flood && r.cible === norm(cible)));
+        etat.attente.push({cible: norm(cible), t: Date.now(), lieu: libelleLieu(champLieu.value, form), flood: true});
+        ecrireEtat(etat);
+    }
+    document.addEventListener("pointerdown", capterFlood, true);
+    document.addEventListener("click", capterFlood, true);
 
     const fetchOrigine = window.fetch;
     if (typeof fetchOrigine === "function") {
@@ -570,7 +592,7 @@ lancer('ARRIVEES', function () {
     function inserer(ancre, texte, titre) {
         const s = document.createElement("span");
         s.className = "fz-info-arrivee";
-        s.style.cssText = "font-weight:bold;color:#7a3b00;font-size:.9em";
+        s.style.cssText = "font-weight:normal;color:#7a3b00;font-size:10px;opacity:.85";
         s.textContent = texte;
         if (titre) s.title = titre;
         ancre.parentNode.insertBefore(s, ancre.nextSibling);
@@ -601,16 +623,21 @@ lancer('ARRIVEES', function () {
         nouvelles.forEach((a) => { if (!parCible.has(a.cible)) parCible.set(a.cible, []); parCible.get(a.cible).push(a); });
         for (const [cible, liste] of parCible) {
             liste.sort((a, b) => (Number(a.id.replace(/\D/g, "")) - Number(b.id.replace(/\D/g, ""))) || (a.lecture.reste - b.lecture.reste));
-            const envois = etat.attente.filter((r) => r.cible === cible).sort((a, b) => a.t - b.t);
+            const envois = etat.attente.filter((r) => r.cible === cible && !r.flood).sort((a, b) => a.t - b.t);
+            const flood = etat.attente.find((r) => r.cible === cible && r.flood && (!r.fin || r.fin > Date.now()));
             const retenus = envois.slice(-liste.length);
             const decalage = liste.length - retenus.length;
             liste.forEach((a, j) => {
                 const r = retenus[j - decalage];
                 if (r) etat.ids[a.id] = {lieu: r.lieu, vu: Date.now()};
+                else if (flood) {
+                    etat.ids[a.id] = {lieu: flood.lieu, vu: Date.now()};
+                    flood.fin = flood.fin || Date.now() + 60 * 1000;
+                }
             });
             if (retenus.length) {
                 const dernier = retenus[retenus.length - 1].t;
-                etat.attente = etat.attente.filter((r) => !(r.cible === cible && r.t <= dernier));
+                etat.attente = etat.attente.filter((r) => r.flood || !(r.cible === cible && r.t <= dernier));
             }
         }
         for (const id of Object.keys(etat.ids)) {
@@ -624,9 +651,8 @@ lancer('ARRIVEES', function () {
             if (!a.lecture) continue;
             const arrivee = new Date(Date.now() + a.lecture.reste * 1000);
             const lieu = etat.ids[a.id]?.lieu;
-            const verbe = a.normale ? "arrive" : "arrivent";
             inserer(a.lecture.ancre,
-                " " + (lieu ? "[" + lieu + "] " : "") + "· " + verbe + " le " + dateLongue(arrivee) + " (RC " + hhmm(heureRC(arrivee)) + ")",
+                " " + (lieu ? "[" + lieu + "] " : "") + court(arrivee) + " · RC " + hhmm(heureRC(arrivee)),
                 lieu ? "Lieu enregistré à l'envoi" : "Lieu inconnu (attaque envoyée avant l'installation du script ou depuis un autre appareil)");
         }
     }
@@ -638,7 +664,7 @@ lancer('ARRIVEES', function () {
             const lecture = trouverReste(span);
             if (!lecture) return;
             const retour = new Date(Date.now() + lecture.reste * 1000);
-            inserer(lecture.ancre, " · retour le " + dateLongue(retour) + " (RC " + hhmm(heureRC(retour)) + ")");
+            inserer(lecture.ancre, " · retour " + court(retour) + " · RC " + hhmm(heureRC(retour)));
         });
     }
 
@@ -2636,13 +2662,591 @@ lancer('PONTE', function () {
 }); // fin MODULE PONTE
 
 /* ══════════════════════════════════════════════════════════════════════
+   MODULE INSPECTEUR — Infos de page à envoyer pour créer ou corriger un script
+   ══════════════════════════════════════════════════════════════════════ */
+lancer('INSPECTEUR', function () {
+    'use strict';
+
+    const CLE_STOCKAGE = 'fz-inspecteur-v5';
+    const DELAI_AUTO_MS = 2500;
+    const MAX_ENVOIS = 25;
+
+    let modeSelectionHtml = false;
+    let cibleActive = null;
+    let dernierSurvol = null;
+    let observer = null;
+    let timerMutation = null;
+    let historiqueEnvois = [];
+    try { historiqueEnvois = JSON.parse(sessionStorage.getItem('fz-inspecteur-envois')) || []; } catch (e) {}
+
+    const nettoyerTexte = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+    const tronquer = (t, max = 65) => {
+        const s = nettoyerTexte(t);
+        return s.length > max ? s.slice(0, max - 1) + '…' : s;
+    };
+
+    const estInspecteur = (el) =>
+        Boolean(el && (el.dataset?.fzInspecteur === '1' || el.closest?.('[data-fz-inspecteur="1"]')));
+
+    const estElementExterne = (el) => {
+        if (!el || estInspecteur(el)) return false;
+        const id = el.id || '';
+        const cls = typeof el.className === 'string' ? el.className : '';
+        return (
+            /^fz[_-]/i.test(id) ||
+            /\bfz[_-][a-z0-9_-]+/i.test(cls) ||
+            Boolean(el.dataset?.fzOutil) ||
+            Boolean(el.dataset?.greazz)
+        );
+    };
+
+    function enregistrerEnvoi(type, details) {
+        const heure = new Date().toTimeString().slice(0, 8);
+        historiqueEnvois.unshift(`[${heure}] ${type} -> ${tronquer(details, 110)}`);
+        if (historiqueEnvois.length > MAX_ENVOIS) {
+            historiqueEnvois.length = MAX_ENVOIS;
+        }
+        try { sessionStorage.setItem('fz-inspecteur-envois', JSON.stringify(historiqueEnvois.map(masquer))); } catch (e) {}
+    }
+
+    function activerTraceEnvois() {
+        const origFetch = window.fetch;
+        if (typeof origFetch === 'function' && !origFetch.__fzTrace) {
+            window.fetch = async function (...args) {
+                const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+                const opts = args[1] || {};
+                const body = typeof opts.body === 'string' ? opts.body : '';
+                if (url || body) {
+                    const urlClean = url.replace(/([?&;])jt=[^&"'#\s]+/g, '$1jt=XXX');
+                    const bodyClean = body.replace(/(jt=)[^&"'#\s]+/g, '$1XXX');
+                    enregistrerEnvoi('fetch', `${(opts.method || 'GET').toUpperCase()} ${urlClean}${bodyClean ? ' | ' + bodyClean : ''}`);
+                }
+                return origFetch.apply(this, args);
+            };
+            window.fetch.__fzTrace = true;
+        }
+
+        const ouvrirXhr = XMLHttpRequest.prototype.open, envoyerXhr = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function (methode, url) {
+            this.__fz = `${methode} ${url}`;
+            return ouvrirXhr.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.send = function (corps) {
+            enregistrerEnvoi('xhr', masquer(`${this.__fz}${typeof corps === 'string' ? ' | ' + corps : ''}`));
+            return envoyerXhr.apply(this, arguments);
+        };
+
+        document.addEventListener('submit', (e) => {
+            const f = e.target;
+            if (!f || estInspecteur(f)) return;
+            const action = (f.getAttribute('action') || location.pathname).split('?')[0];
+            const methode = (f.getAttribute('method') || 'GET').toUpperCase();
+            const champs = f instanceof HTMLFormElement
+                ? [...new FormData(f).entries()]
+                    .map(([k, v]) => `${k}=${k === 'jt' ? 'XXX' : tronquer(String(v), 20)}`)
+                    .join('&')
+                : '';
+            enregistrerEnvoi('submit', `${methode} ${action}${champs ? ' (' + champs + ')' : ''}`);
+        }, true);
+
+        document.addEventListener('click', (e) => {
+            const cible = e.target?.closest?.(
+                'button, input[type="submit"], input[type="button"], a[onclick], [id*="flood" i], [id*="transfer" i], [name*="ChoixArmee"], [name*="Transferer"]'
+            );
+            if (!cible || estInspecteur(cible)) return;
+            const label = nettoyerTexte(cible.value || cible.textContent || cible.id || cible.getAttribute('name') || '');
+            const onclick = cible.getAttribute('onclick') || '';
+            enregistrerEnvoi('clic', `${label || '(bouton)'}${onclick ? ' [onclick: ' + tronquer(onclick, 45) + ']' : ''}`);
+        }, true);
+    }
+
+    function extraireAttributsUtiles(el) {
+        const parts = [];
+        const onclick = el.getAttribute('onclick');
+        if (onclick) parts.push(`onclick="${tronquer(onclick, 45)}"`);
+
+        const onchange = el.getAttribute('onchange');
+        if (onchange) parts.push(`onchange="${tronquer(onchange, 35)}"`);
+
+        const dataAttrs = [...(el.attributes || [])]
+            .filter((a) => a.name.startsWith('data-') && a.name !== 'data-fz-inspecteur')
+            .slice(0, 3)
+            .map((a) => `${a.name}="${tronquer(a.value, 25)}"`);
+
+        return [...parts, ...dataAttrs].join(' ');
+    }
+
+    function decrireElement(el) {
+        const tag = el.tagName.toLowerCase();
+        const id = el.id ? '#' + el.id : '';
+        const name = el.getAttribute('name') ? `[name="${el.getAttribute('name')}"]` : '';
+        const classes = [...(el.classList || [])].slice(0, 3).map((c) => '.' + c).join('');
+        const cache = el.getClientRects().length === 0 ? ' (caché)' : '';
+        const attrs = extraireAttributsUtiles(el);
+        return `${tag}${id}${name}${classes}${cache}${attrs ? ' ' + attrs : ''}`;
+    }
+
+    function compresserDoublons(liste, limite = 35) {
+        const compteurs = new Map();
+        for (const item of liste) {
+            if (!item) continue;
+            compteurs.set(item, (compteurs.get(item) || 0) + 1);
+        }
+        return [...compteurs.entries()]
+            .slice(0, limite)
+            .map(([item, count]) => (count > 1 ? `${item} [x${count}]` : item));
+    }
+
+    function listerElements(selecteur, formateur, limite = 35) {
+        const elements = [...document.querySelectorAll(selecteur)]
+            .filter((el) => !estInspecteur(el))
+            .map(formateur)
+            .filter(Boolean);
+        return compresserDoublons(elements, limite);
+    }
+
+    function lireStockage() {
+        try {
+            return JSON.parse(localStorage.getItem(CLE_STOCKAGE)) || {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function ecrireStockage(data) {
+        try {
+            localStorage.setItem(CLE_STOCKAGE, JSON.stringify(data));
+        } catch (e) {}
+    }
+
+    function clePageCourante() {
+        const params = [...new URLSearchParams(location.search).keys()].join(',');
+        return location.pathname + (params ? '?' + params : '');
+    }
+
+    function analyserPageCourante() {
+        const titres = listerElements('h1,h2,h3,h4,legend', (el) => tronquer(el.textContent, 65), 20);
+
+        const boutons = listerElements(
+            'button,input[type=button],input[type=submit],input[type=reset],[role=button]',
+            (el) => {
+                const label = tronquer(
+                    el.value || el.textContent || el.getAttribute('aria-label') || el.title || '',
+                    40
+                );
+                const typeAttr = el.getAttribute('type') ? ` type=${el.getAttribute('type')}` : '';
+                return `${decrireElement(el)}${typeAttr}${label ? ' -> "' + label + '"' : ''}`;
+            },
+            30
+        );
+
+        const champs = listerElements(
+            'input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]),select,textarea',
+            (el) => {
+                const typeAttr = el.tagName === 'INPUT' && el.type ? ` (${el.type})` : '';
+                const ph = el.getAttribute('placeholder') ? ` ph="${tronquer(el.placeholder, 25)}"` : '';
+                return `${decrireElement(el)}${typeAttr}${ph}`;
+            },
+            30
+        );
+
+        const formulaires = listerElements(
+            'form',
+            (el) => {
+                const methode = (el.getAttribute('method') || 'GET').toUpperCase();
+                const action = (el.getAttribute('action') || '(courante)').split('?')[0];
+                return `${decrireElement(el)} [${methode}] -> ${action}`;
+            },
+            15
+        );
+
+        const tableaux = listerElements(
+            'table',
+            (el) => {
+                const lignes = el.rows ? el.rows.length : el.querySelectorAll('tr').length;
+                const entetes = [...el.querySelectorAll('th')]
+                    .map((th) => tronquer(th.textContent, 25))
+                    .filter(Boolean)
+                    .slice(0, 6)
+                    .join(' | ');
+                return `${decrireElement(el)} (${lignes} lignes)${entetes ? ' [th: ' + entetes + ']' : ''}`;
+            },
+            20
+        );
+
+        const externes = listerElements(
+            '[id^="fz"],[class*="fz_"],[class*="fz-"],[data-fz-outil],[data-greazz],button,a,div,span',
+            (el) => {
+                if (!estElementExterne(el)) return null;
+                const txt = tronquer(el.textContent, 30);
+                return `${decrireElement(el)}${txt ? ' : "' + txt + '"' : ''}`;
+            },
+            25
+        );
+
+        const liensUtiles = listerElements(
+            'a[href]',
+            (el) => {
+                const href = el.getAttribute('href') || '';
+                if (!href || href.startsWith('#') || href.startsWith('javascript:')) return null;
+                const hrefSansJt = href.replace(/([?&;])jt=[^&"'#\s]+/g, '$1jt=XXX');
+                const texte = tronquer(el.textContent, 28);
+                return `${texte ? '"' + texte + '" ' : ''}-> ${tronquer(hrefSansJt, 50)}`;
+            },
+            20
+        );
+
+        const scripts = listerElements(
+            'script[src],script[id]',
+            (el) => el.id || (el.src || '').split('?')[0],
+            20
+        );
+
+        const envoisBloc = historiqueEnvois.length
+            ? 'ENVOIS TRACES\n  ' + historiqueEnvois.join('\n  ')
+            : '';
+
+        const section = [
+            'TITRES\n  ' + (titres.join('\n  ') || '(aucun)'),
+            'BOUTONS\n  ' + (boutons.join('\n  ') || '(aucun)'),
+            'CHAMPS\n  ' + (champs.join('\n  ') || '(aucun)'),
+            'FORMULAIRES\n  ' + (formulaires.join('\n  ') || '(aucun)'),
+            'TABLEAUX\n  ' + (tableaux.join('\n  ') || '(aucun)'),
+            'EXT / SCRIPTS\n  ' + (externes.join('\n  ') || '(aucun)'),
+            'LIENS\n  ' + (liensUtiles.join('\n  ') || '(aucun)'),
+            'SCRIPTS\n  ' + (scripts.join('\n  ') || '(aucun)'),
+            envoisBloc
+        ]
+            .filter(Boolean)
+            .join('\n');
+
+        const tout = lireStockage();
+        const cle = clePageCourante();
+        tout[cle] = {
+            maj: new Date().toISOString().slice(0, 19).replace('T', ' '),
+            contenu: section
+        };
+        ecrireStockage(tout);
+        return { cle, entree: tout[cle], tout };
+    }
+
+    function genererSelecteur(el) {
+        if (!el || el.nodeType !== 1) return '';
+        if (el.id) return '#' + CSS.escape(el.id);
+
+        const parts = [];
+        let curr = el;
+        while (curr && curr.nodeType === 1 && curr !== document.body && parts.length < 5) {
+            let part = curr.tagName.toLowerCase();
+            if (curr.id) {
+                parts.unshift('#' + CSS.escape(curr.id));
+                break;
+            }
+            const cls = [...(curr.classList || [])].filter((c) => !c.startsWith('fz-')).slice(0, 2);
+            if (cls.length) part += '.' + cls.map((c) => CSS.escape(c)).join('.');
+
+            const parent = curr.parentElement;
+            if (parent) {
+                const memeTag = [...parent.children].filter((c) => c.tagName === curr.tagName);
+                if (memeTag.length > 1) {
+                    part += `:nth-of-type(${memeTag.indexOf(curr) + 1})`;
+                }
+            }
+            parts.unshift(part);
+            curr = parent;
+        }
+        return parts.join(' > ');
+    }
+
+    function htmlNettoye(el) {
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll('script,[data-fz-inspecteur="1"]').forEach((n) => n.remove());
+        clone.querySelectorAll('*').forEach((n) => {
+            if (n.style && n.dataset?.fzSurvol) {
+                n.style.outline = n.dataset.fzAncienOutline || '';
+                delete n.dataset.fzSurvol;
+                delete n.dataset.fzAncienOutline;
+            }
+        });
+        const cacherValeur = (n) => { if (n.matches('input[type=hidden],input[type=password]')) n.setAttribute('value', 'XXX'); };
+        if (clone.matches('input')) cacherValeur(clone);
+        clone.querySelectorAll('input').forEach(cacherValeur);
+        clone.querySelectorAll('textarea').forEach((n) => { n.textContent = ''; });
+        const selecteur = genererSelecteur(el);
+        const corps = clone.outerHTML.replace(/([?&;]jt=)[^&"'#\s]+/g, '$1XXX');
+        return `<!-- sélecteur: ${selecteur} -->\n${corps}`;
+    }
+
+    function masquer(texte) {
+        const moi = document.querySelector('#pseudo')?.textContent.trim();
+        let s = String(texte)
+            .replace(/([?&;( |](?:jt|t)=)[^&"'#\s)<]+/g, '$1XXX')
+            .replace(/\b[a-f0-9]{24,}\b/gi, 'XXX');
+        if (moi) s = s.split(moi).join('MOI');
+        return s;
+    }
+
+    async function copierTexte(brut) {
+        const actifs = MODULES.filter((m) => !lireDesactives()[m.nom]).map((m) => m.nom).join(', ');
+        const texte = masquer(`PAGE ${location.pathname} | écran ${innerWidth}x${innerHeight}\nMODULES ACTIFS ${actifs}\n\n${brut}`);
+        const fallback = () => {
+            const ta = document.createElement('textarea');
+            ta.value = texte;
+            ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+            document.body.appendChild(ta);
+            ta.select();
+            let ok = false;
+            try {
+                ok = document.execCommand('copy');
+            } catch (e) {}
+            ta.remove();
+            return ok;
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+                await navigator.clipboard.writeText(texte);
+                return true;
+            } catch (e) {
+                return fallback();
+            }
+        }
+        return fallback();
+    }
+
+    function nettoyerSurvol() {
+        if (dernierSurvol && dernierSurvol.dataset?.fzSurvol) {
+            dernierSurvol.style.outline = dernierSurvol.dataset.fzAncienOutline || '';
+            delete dernierSurvol.dataset.fzSurvol;
+            delete dernierSurvol.dataset.fzAncienOutline;
+        }
+        dernierSurvol = null;
+    }
+
+    function surlignerCible(el) {
+        nettoyerSurvol();
+        if (!el || el.nodeType !== 1 || estInspecteur(el)) return;
+        cibleActive = el;
+        el.dataset.fzSurvol = '1';
+        el.dataset.fzAncienOutline = el.style.outline || '';
+        el.style.outline = '2px solid #e53935';
+        dernierSurvol = el;
+        majBarreSelection();
+    }
+
+    function activerSelectionHtml(activer) {
+        modeSelectionHtml = activer;
+        cibleActive = null;
+        boutonInspecter.textContent = activer ? '🎯 Cible' : '🔍 HTML';
+        boutonInspecter.style.background = activer ? '#ffeb3b' : '#fff';
+        if (!activer) {
+            nettoyerSurvol();
+        }
+        majBarreSelection();
+    }
+
+    async function copierCibleActive() {
+        if (!cibleActive) return;
+        const code = htmlNettoye(cibleActive);
+        activerSelectionHtml(false);
+        const ok = await copierTexte(code);
+        if (!ok) prompt('Copie le code HTML :', code);
+        boutonInspecter.textContent = ok ? '✅ Copié' : '⚠️ Manuel';
+        setTimeout(() => {
+            if (!modeSelectionHtml) boutonInspecter.textContent = '🔍 HTML';
+        }, 2000);
+    }
+
+    document.addEventListener(
+        'mouseover',
+        (e) => {
+            if (!modeSelectionHtml || estInspecteur(e.target)) return;
+            surlignerCible(e.target);
+        },
+        true
+    );
+
+    document.addEventListener(
+        'click',
+        async (e) => {
+            if (!modeSelectionHtml || estInspecteur(e.target)) return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            const estTactile = window.matchMedia?.('(pointer: coarse)').matches;
+            if (estTactile) {
+                surlignerCible(e.target);
+                return;
+            }
+
+            cibleActive = e.target;
+            await copierCibleActive();
+        },
+        true
+    );
+
+    document.addEventListener('keydown', (e) => {
+        if (!modeSelectionHtml || !cibleActive) return;
+        if (e.key === 'Escape') {
+            activerSelectionHtml(false);
+        } else if (e.key === 'ArrowUp' && cibleActive.parentElement && !estInspecteur(cibleActive.parentElement)) {
+            e.preventDefault();
+            surlignerCible(cibleActive.parentElement);
+        } else if (e.key === 'ArrowDown' && cibleActive.firstElementChild) {
+            e.preventDefault();
+            surlignerCible(cibleActive.firstElementChild);
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            copierCibleActive();
+        }
+    });
+
+    const barre = document.createElement('div');
+    barre.dataset.fzInspecteur = '1';
+    barre.style.cssText = [
+        'position:fixed',
+        'left:8px',
+        'bottom:8px',
+        'z-index:2147483647',
+        'display:flex',
+        'flex-wrap:wrap',
+        'gap:5px',
+        'padding:6px',
+        'max-width:calc(100vw - 16px)',
+        'background:#dfc28a',
+        'border:2px solid #88602c',
+        'border-radius:8px',
+        'font:12px/1.2 Arial,sans-serif'
+    ].join(';');
+
+    const barreSelection = document.createElement('div');
+    barreSelection.dataset.fzInspecteur = '1';
+    barreSelection.style.cssText = [
+        'display:none',
+        'width:100%',
+        'align-items:center',
+        'gap:4px',
+        'margin-bottom:2px',
+        'color:#38240e',
+        'font-size:11px'
+    ].join(';');
+
+    const labelSelecteur = document.createElement('span');
+    labelSelecteur.dataset.fzInspecteur = '1';
+    labelSelecteur.style.cssText =
+        'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#38240e';
+
+    function creerBouton(texte, onClick, bg = '#fff', titre = '') {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.fzInspecteur = '1';
+        b.textContent = texte;
+        if (titre) b.title = titre;
+        b.style.cssText = [
+            'padding:6px 8px',
+            `background:${bg}`,
+            'color:#111',
+            'border:1px solid #111',
+            'border-radius:6px',
+            'cursor:pointer',
+            'font-weight:600'
+        ].join(';');
+        b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            onClick(b);
+        });
+        return b;
+    }
+
+    function majBarreSelection() {
+        if (!modeSelectionHtml) {
+            barreSelection.style.display = 'none';
+            return;
+        }
+        barreSelection.style.display = 'flex';
+        labelSelecteur.textContent = cibleActive ? genererSelecteur(cibleActive) : 'Tape/clic sur un élément…';
+    }
+
+    const btnParent = creerBouton('↑ Parent', () => {
+        if (cibleActive?.parentElement && !estInspecteur(cibleActive.parentElement)) {
+            surlignerCible(cibleActive.parentElement);
+        }
+    });
+    const btnEnfant = creerBouton('↓ Fils', () => {
+        if (cibleActive?.firstElementChild) {
+            surlignerCible(cibleActive.firstElementChild);
+        }
+    });
+    const btnCopierSel = creerBouton('📋 Copier', copierCibleActive, '#a5d6a7');
+
+    barreSelection.append(labelSelecteur, btnParent, btnEnfant, btnCopierSel);
+    barre.appendChild(barreSelection);
+
+    const btnPage = creerBouton('📋 Page', async (b) => {
+        const { cle, entree } = analyserPageCourante();
+        const rapport = `=== ${cle} (${entree.maj}) ===\n${entree.contenu}`;
+        const ok = await copierTexte(rapport);
+        if (!ok) prompt('Copie le rapport de la page :', rapport);
+        b.textContent = ok ? '✅ Page' : '⚠️ Manuel';
+        setTimeout(() => {
+            b.textContent = '📋 Page';
+        }, 2000);
+    }, '#fff', 'Copier la structure de la page courante');
+
+    const btnTout = creerBouton('📚 Tout', async (b) => {
+        const { tout } = analyserPageCourante();
+        const rapport = Object.entries(tout)
+            .map(([page, entree]) => `=== ${page} (${entree.maj || ''}) ===\n${entree.contenu}`)
+            .join('\n\n');
+        const ok = await copierTexte(rapport);
+        if (!ok) prompt('Copie tout l’historique :', rapport);
+        b.textContent = ok ? '✅ Tout' : '⚠️ Manuel';
+        setTimeout(() => {
+            b.textContent = '📚 Tout';
+        }, 2000);
+    }, '#fff', 'Copier toutes les pages analysées');
+
+    const boutonInspecter = creerBouton('🔍 HTML', () => {
+        activerSelectionHtml(!modeSelectionHtml);
+    }, '#fff', 'Sélectionner un élément et copier son HTML nettoyé');
+
+    const btnVider = creerBouton('🗑', (b) => {
+        try {
+            localStorage.removeItem(CLE_STOCKAGE);
+        } catch (e) {}
+        historiqueEnvois.length = 0;
+        try { sessionStorage.removeItem('fz-inspecteur-envois'); } catch (e) {}
+        b.textContent = 'Vidé';
+        setTimeout(() => {
+            b.textContent = '🗑';
+        }, 1800);
+    }, '#fff', 'Vider l’historique stocké et les envois tracés');
+
+    barre.append(btnPage, btnTout, boutonInspecter, btnVider);
+    document.body.appendChild(barre);
+
+    activerTraceEnvois();
+    setTimeout(analyserPageCourante, DELAI_AUTO_MS);
+
+    observer = new MutationObserver((mutations) => {
+        const pertinent = mutations.some((m) =>
+            [...m.addedNodes].some((n) => n.nodeType === 1 && !estInspecteur(n))
+        );
+        if (!pertinent) return;
+        clearTimeout(timerMutation);
+        timerMutation = setTimeout(analyserPageCourante, 800);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+}); // fin MODULE INSPECTEUR
+
+/* ══════════════════════════════════════════════════════════════════════
    MODULE 10/10 · MENU — Icône « Outils » dans le bandeau
    ══════════════════════════════════════════════════════════════════════ */
 lancer('MENU', function () {
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.5.0';
+  const VERSION = '1.6.0';
   const DATE_VERSION = '';
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
   const URL_API_COMMITS = 'https://api.github.com/repos/Chutjetedis/Darkfourmis/commits/main';
@@ -2831,19 +3435,25 @@ lancer('MENU', function () {
     .statut, .note { color: #725d34; font-size: 13px; }
     .note { margin: 8px 0; }
     .alerte { color: #a32d46; }
+    .bloc { padding: 6px 10px; font-size: 13px; line-height: 1.4; }
+    .bloc .actions { margin: 4px 0 0; }
+    .bloc .bouton { padding: 4px 10px; font-size: 12px; }
+    h4 { margin: 10px 0 4px; font-size: 13px; text-transform: uppercase; color: #725d34; }
+    .module { padding: 5px 8px; margin: 4px 0; }
+    .icone { width: 26px; font-size: 19px; }
+    .texte { font-size: 13px; }
   `;
   const HTML = `
     <div class="fond" id="fond"></div>
     <section class="panneau">
-      <div class="entete"><strong class="titre">Boîte à outils</strong><button type="button" class="bouton fermer" id="fermer">Fermer</button></div>
+      <div class="entete"><small style="position:absolute;left:10px;max-width:70px;font-size:10px;line-height:1.2;font-style:italic;color:#725d34">by Darkfourmis</small><strong class="titre">Boîte à outils</strong><button type="button" class="bouton fermer" id="fermer">Fermer</button></div>
       <div class="corps">
         <div class="bloc">
-          <div>Version chargée : <b id="vc"></b> <small class="statut" id="dc"></small></div>
-          <div>Dernière version sur GitHub : <b id="vd">non vérifiée</b> <small class="statut" id="dd"></small></div>
+          <div>Version <b id="vc"></b> <small class="statut" id="dc"></small> · GitHub <b id="vd">?</b> <small class="statut" id="dd"></small></div>
           <div class="statut" id="statut"></div>
           <div class="actions">
             <button type="button" class="bouton" id="verifier">Vérifier</button>
-            <button type="button" class="bouton" id="forcer">Forcer la mise à jour</button>
+            <button type="button" class="bouton" id="forcer">Mettre à jour</button>
           </div>
         </div>
         <div id="liste"></div>
@@ -2869,6 +3479,21 @@ lancer('MENU', function () {
 
     const liste = $('liste');
     const desactives = lireDesactives();
+    const GROUPES = [
+      ['⚔️ Combat', ['ARRIVEES', 'ANALYSEUR-CHASSE', 'REPLACER-ARMEE', 'EXPORT-ARMEE', 'TRACEUR']],
+      ['📈 Gestion', ['PREVISIONS', 'PONTE', 'AUTO-OUVRIERES']],
+      ['💬 Alliance et messages', ['BARRE-OUTILS', 'SUJETS-MEMBRES']],
+      ['🧰 Avancé', ['INSPECTEUR']]
+    ];
+    const boites = {};
+    for (const [titre, noms] of GROUPES) {
+      const groupe = document.createElement('div');
+      const entete = document.createElement('h4');
+      entete.textContent = titre;
+      groupe.appendChild(entete);
+      liste.appendChild(groupe);
+      noms.forEach((n) => { boites[n] = groupe; });
+    }
     for (const m of MODULES) {
       const ligne = document.createElement('label');
       ligne.className = 'module';
@@ -2895,7 +3520,7 @@ lancer('MENU', function () {
         note.className = 'note alerte';
       });
       ligne.append(icone, texte, coche);
-      liste.appendChild(ligne);
+      (boites[m.nom] || liste).appendChild(ligne);
     }
 
     $('fermer').addEventListener('click', fermer);
