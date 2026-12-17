@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.19.0
+// @version      1.23.0
 // @author       Darkfourmis
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions, arrivées, chasse, armée, tableau de bord et horloge réglable pilotés depuis le menu Outils.
 // @match        *://*.fourmizzz.fr/*
@@ -11,7 +11,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.19.0)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.23.0)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -800,7 +800,7 @@ lancer('BARRE-OUTILS', function () {
         .fz-premier svg{position:absolute;left:65%;top:50%;transform:translate(-50%,-62%);overflow:visible;pointer-events:none}
         .fz-premier .fz-pp-texte{height:23px;line-height:23px;padding:0 2px 0 4px;background:url(images/bouton/nouveau_sujet_milieu.png) repeat-x center}
         .fz-barre{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:3px 0;text-align:left}
-        .fz-barre .fz-b{all:unset;box-sizing:border-box;cursor:pointer;min-width:24px;height:24px;padding:0 4px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;color:#30200d;font:700 14px Arial,sans-serif}
+        .fz-barre .fz-b{all:unset;box-sizing:border-box;cursor:pointer;min-width:24px;height:24px;padding:0 4px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:#000;font:700 14px Verdana,Tahoma,sans-serif}
         .fz-barre .fz-b:hover{background:rgba(0,0,0,.15)}
         .fz-barre .fz-b img{height:16px;vertical-align:middle}
         .fz-barre .fz-i{font-style:italic;font-family:Georgia,serif}
@@ -863,7 +863,7 @@ lancer('BARRE-OUTILS', function () {
         if (modeAuto) {
             auto = document.createElement("label");
             auto.title = "Colorier automatiquement chaque message envoyé";
-            auto.style.cssText = "font:12px Arial,sans-serif;color:#30200d;cursor:pointer;white-space:nowrap";
+            auto.style.cssText = "font:12px Verdana,Tahoma,sans-serif;color:#000;cursor:pointer;white-space:nowrap";
             const coche = document.createElement("input");
             coche.type = "checkbox";
             try { coche.checked = localStorage.getItem(CLE_AUTO) !== "0"; } catch (e) { coche.checked = true; }
@@ -996,44 +996,40 @@ document.body.append(host);
 const root = host.attachShadow({mode: 'open'});
 root.innerHTML = `<style>
                 :host {
-                    --fz-fond: #dfc28a;
-                    --fz-titre: #d6a54b;
-                    --fz-carte: #d3ac65;
+                    --fz-fond: #E2D19A;
+                    --fz-titre: #E2D19A;
+                    --fz-carte: #E2D19A;
                     --fz-succes: #69a849;
                     --fz-echec: #d77959;
                     --fz-neutre: #c9b083;
-                    --fz-bordure: #88602c;
-                    --fz-texte: #38240e;
-                    --fz-texte-secondaire: #725d34;
-                    --fz-alerte: #a32d46;                    
-                    --fz-saisie: #eddbaf;
+                    --fz-bordure: #A8945A;
+                    --fz-texte: #000;
+                    --fz-texte-secondaire: #3D3418;
+                    --fz-alerte: #C5130F;                    
+                    --fz-saisie: #EFE3B8;
                     --fz-gradient-fond:
-                        radial-gradient(ellipse at top, #ead4a0, transparent 80%),
-                        linear-gradient(145deg, #dfc28a, #bc9455);
+                        #E2D19A;
                     --fz-gradient-titre:
-                        linear-gradient(180deg, #f4d58b, #d6a54b 48%, #b78330);
+                        #E2D19A;
                     --fz-gradient-carte:
-                        linear-gradient(150deg, #f3dba3, #d3ac65);
+                        #E2D19A;
                     --fz-gradient-bouton:
-                        linear-gradient(180deg, #f5d99b, #c99b4e);
+                        #EFE3B8;
                     --fz-gradient-survol:
-                        linear-gradient(180deg, #ffe4ac, #dab064);
+                        #F7EFD2;
                     --fz-gradient-succes:
-                        linear-gradient(180deg, #a5d17c, #69a849 48%, #488333);
+                        #CFE0A8;
                     --fz-gradient-echec:
-                        linear-gradient(180deg, #edaa8b, #d77959 48%, #b9573d);
+                        #E3B095;
                     --fz-gradient-neutre:
-                        linear-gradient(180deg, #e5d0a6, #c9b083, #ad9366);
-                    --fz-ombre-relief:
-                        inset 0 1px 2px #ffffff90,
-                        inset 0 -1px 3px #00000015,
-                        0 3px 5px #67491d50;                        
-                    --fz-rayon-panneau: 16px;
-                    --fz-rayon-carte: 10px;
+                        #D8C58A;
+                    --fz-ombre-relief: none;                        
+                    --fz-rayon-panneau: 8px;
+                    --fz-rayon-carte: 8px;
                     --fz-rayon-bouton: 8px;
                     --fz-espacement: 8px;
                     --fz-padding: 10px;
-                    --fz-police: Arial, sans-serif;
+                    --fz-police: Verdana,Tahoma,sans-serif;
                     --fz-taille-ajustement: 1px;
                     --fz-taille-11: calc(11px + var(--fz-taille-ajustement));
                     --fz-taille-12: calc(12px + var(--fz-taille-ajustement));
@@ -1082,7 +1078,7 @@ root.innerHTML = `<style>
                     box-shadow: var(--fz-ombre-relief);
                     text-shadow: var(--fz-ombre-texte);                    
                     border: 1px solid var(--fz-bordure);
-                    border-radius: 30px;
+                    border-radius: 8px;
                     padding: 7px 20px;
                     min-width: 55%;
                     font-size: var(--fz-taille-15);
@@ -1098,7 +1094,7 @@ root.innerHTML = `<style>
                     text-shadow: var(--fz-ombre-texte);
                     transition: box-shadow 0.15s, transform 0.15s;                    
                     color: var(--fz-texte);
-                    border: 1px solid var(--fz-bordure);
+                    border:1px solid #8a784a;
                     border-radius: var(--fz-rayon-bouton);
                     padding: 7px 12px;
                     font: 600 var(--fz-taille-13) var(--fz-police);
@@ -1121,15 +1117,15 @@ root.innerHTML = `<style>
                     gap: 4px;
                     padding: 8px;
                     background: var(--fz-gradient-carte);
-                    border: 1px solid #b89a5e;
+                    border: 1px solid #A8945A;
                     box-shadow: var(--fz-ombre-relief);
                     text-shadow: var(--fz-ombre-texte);                    
                     border-radius: var(--fz-rayon-carte);
                     text-align: center;
                 }
                 .fz-carte strong { font-size: var(--fz-taille-16); font-weight: 600; }
-                .fz-detail { margin: 7px 0; border-radius: var(--fz-rayon-carte); overflow: hidden; box-shadow: 0 2px 4px #5b431c33; }
-                .fz-detail > summary { padding: 8px 12px;  background: var(--fz-gradient-carte); border-radius: var(--fz-rayon-carte); box-shadow: inset 0 1px 2px #ffffff80; text-shadow: var(--fz-ombre-texte); cursor: pointer; overflow-wrap: anywhere; }
+                .fz-detail { margin: 7px 0; border-radius: var(--fz-rayon-carte); overflow: hidden; box-shadow: none; }
+                .fz-detail > summary { padding: 8px 12px;  background: var(--fz-gradient-carte); border-radius: var(--fz-rayon-carte); box-shadow: none; text-shadow: var(--fz-ombre-texte); cursor: pointer; overflow-wrap: anywhere; }
                 .fz-detail[open] { box-shadow: inset 0 0 0 1px var(--fz-bordure); }
                 .fz-succes,
                 .fz-detail.fz-succes > summary { background: var(--fz-gradient-succes); }
@@ -1173,8 +1169,13 @@ root.innerHTML = `<style>
 .wrap{overflow-x:auto}
 #tdp{width:5em;background:var(--fz-saisie);color:var(--fz-texte);border:1px solid var(--fz-bordure);border-radius:var(--fz-rayon-bouton);padding:5px 8px;font:inherit}
 .center{text-align:center}
-.pos,.neg{display:inline-block;padding:1px 6px;border-radius:6px;background:#fff4d9;font-weight:700}
+.pos,.neg{display:inline-block;padding:1px 6px;border-radius:8px;background:#EFE3B8;font-weight:700}
 .pos{color:#1e5c12}.neg{color:#9c0f20}
+
+.fz-entete { background:#525543 !important; color:#D3D9B8 !important; padding-top:9px; padding-bottom:9px; }
+.fz-entete .fz-titre { background:transparent !important; border:0 !important; color:#D3D9B8 !important; font-size:16px !important; font-weight:700; text-transform:none !important; }
+.fz-entete small { color:#D3D9B8 !important; }
+.fz-panneau { box-shadow:0 10px 30px rgba(0,0,0,.35) !important; }
 </style>
 <section class="app fz-panneau">
 <div class="fz-entete"><strong class="fz-titre">Analyse de chasse</strong><button type="button" id="close" class="fz-bouton fz-fermer">Fermer</button></div>
@@ -1330,7 +1331,7 @@ function addButtons() {
     button.type = 'button';
     button.className = 'chasse-btn';
     button.textContent = 'Analyser la chasse';
-    button.style.cssText = 'margin-left:8px;padding:3px 10px;background:linear-gradient(180deg,#f5d99b,#c99b4e);color:#38240e;border:1px solid #88602c;border-radius:8px;cursor:pointer;font:600 12px Arial,sans-serif';
+    button.style.cssText = 'margin-left:8px;padding:3px 10px;background:#EFE3B8;color:#000;border:1px solid #8a784a;border-radius:8px;cursor:pointer;font:600 12px Verdana,Tahoma,sans-serif';
     button.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); analyseRow(cell); });
     cell.append(button);
   }
@@ -1555,7 +1556,7 @@ lancer('SUJETS-MEMBRES', function () {
     } else {
       btn.style.cssText =
         'position:fixed;top:60px;right:15px;z-index:999999;padding:6px;background:#fff;' +
-        'border:2px solid #333;border-radius:4px;cursor:pointer;';
+        'border:2px solid #333;border-radius:8px;cursor:pointer;';
       document.body.appendChild(btn);
     }
   }
@@ -2622,7 +2623,7 @@ lancer('EXPORT-ARMEE', function () {
 
       const panneau = document.createElement('div');
       panneau.style.cssText =
-        'display:none;position:absolute;right:0;top:100%;margin-top:2px;font:11px Arial,sans-serif;color:#222;background:#fff;border:1px solid #888;padding:8px;width:340px;max-width:90vw;box-shadow:0 2px 8px rgba(0,0,0,.3);text-align:left;font-weight:normal;';
+        'display:none;position:absolute;right:0;top:100%;margin-top:2px;font:11px Verdana,Tahoma,sans-serif;color:#222;background:#fff;border:1px solid #888;padding:8px;width:340px;max-width:90vw;box-shadow:none;text-align:left;font-weight:normal;';
 
       const zone = document.createElement('textarea');
       zone.readOnly = true;
@@ -2692,7 +2693,7 @@ lancer('TRACEUR', function () {
   const toDate = (v) => new Date(Date.UTC(+v.slice(0, 4), v.slice(4, 6) - 1, +v.slice(6, 8), +v.slice(8, 10), +v.slice(10, 12)));
   const fmt = (n) => (n > 0 ? '+' : '') + n.toLocaleString('fr-FR');
 
-  const panneau = el('div', 'display:none;position:fixed;left:0;right:0;margin:0 auto;width:92vw;max-width:680px;box-sizing:border-box;bottom:8px;overflow:auto;z-index:99999;background:#fff8e1;color:#222;border:2px solid #88602c;border-radius:8px;padding:8px;font:13px sans-serif');
+  const panneau = el('div', 'display:none;position:fixed;left:0;right:0;margin:0 auto;width:92vw;max-width:680px;box-sizing:border-box;bottom:8px;overflow:auto;z-index:99999;background:#EFE3B8;color:#222;border:2px solid #A8945A;border-radius:8px;padding:8px;font:13px Verdana,Tahoma,sans-serif');
   const choix = el('select');
   [[1, '1 heure'], [6, '6 heures'], [24, '24 heures'], [72, '3 jours'], [168, '7 jours']]
     .forEach(([h, t]) => choix.add(new Option('Depuis ' + t, h)));
@@ -2741,7 +2742,7 @@ lancer('TRACEUR', function () {
     tagsConnus.filter((t) => t.toLowerCase().includes(q))
       .sort((a, b) => debut(a) - debut(b)).slice(0, 8)
       .forEach((t) => {
-        const b = el('button', 'padding:10px 14px;font-size:16px;border:1px solid #88602c;border-radius:6px;background:#d3ac65;color:#222', t);
+        const b = el('button', 'padding:10px 14px;font-size:16px;border:1px solid #A8945A;border-radius:8px;background:#E2D19A;color:#222', t);
         b.onclick = () => {
           selAlli.value = t;
           garder('alliance', t);
@@ -3012,13 +3013,13 @@ lancer('TRACEUR', function () {
   const avantApres = (m) => ligne(m.j.pseudo + ' : tdc ' + m.a.field.toLocaleString('fr-FR') + ' → ' + m.j.field.toLocaleString('fr-FR') + ' cm²');
 
   function depliable(bloc, joueursConcernes, ouvert) {
-    const detail = el('div', 'margin-top:4px;padding:4px 8px;background:#f3dba3;border-radius:4px');
+    const detail = el('div', 'margin-top:4px;padding:4px 8px;background:#E2D19A;border-radius:8px');
     joueursConcernes.forEach((m) => {
       detail.append(avantApres(m));
       if (m.tro) detail.append(ligne(m.j.pseudo + ' : trophées ' + m.a.trophyScore + ' → ' + m.j.trophyScore));
     });
     detail.style.display = ouvert ? '' : 'none';
-    const fleche = el('span', 'float:right;color:#88602c;padding-left:8px', ouvert ? '▲' : '▼');
+    const fleche = el('span', 'float:right;color:#A8945A;padding-left:8px', ouvert ? '▲' : '▼');
     bloc.prepend(fleche);
     bloc.append(detail);
     bloc.style.cursor = 'pointer';
@@ -3088,10 +3089,10 @@ lancer('TRACEUR', function () {
         if (total < 150) blocs.push(bloc);
         total++;
       }
-      if (blocs.length) resultat.append(el('h4', 'margin:14px 0 2px;background:#d3ac65;padding:4px 6px;border-radius:4px', heure(it.de) + ' → ' + toDate(it.a).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })), ...blocs);
+      if (blocs.length) resultat.append(el('h4', 'margin:14px 0 2px;background:#E2D19A;padding:4px 6px;border-radius:8px', heure(it.de) + ' → ' + toDate(it.a).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })), ...blocs);
     }
     if (bilan.size) {
-      const encart = el('div', 'margin:10px 0;background:#d3ac65;border:1px solid #88602c;border-radius:6px;padding:6px 8px;line-height:1.5');
+      const encart = el('div', 'margin:10px 0;background:#E2D19A;border:1px solid #A8945A;border-radius:8px;padding:6px 8px;line-height:1.5');
       encart.append(el('div', 'font-weight:bold;margin-bottom:4px', 'Bilan prises liées par alliance'));
       let totPris = 0, totPerdu = 0, totTro = 0;
       [...bilan.entries()].sort((a, b) => (b[1].pris + b[1].perdu) - (a[1].pris + a[1].perdu)).forEach(([tag, s]) => {
@@ -3106,7 +3107,7 @@ lancer('TRACEUR', function () {
         ));
       });
       if (bilan.size > 1) {
-        const d = el('div', 'border-top:1px solid #88602c;margin-top:4px;padding-top:4px');
+        const d = el('div', 'border-top:1px solid #A8945A;margin-top:4px;padding-top:4px');
         d.append(
           el('b', '', 'Total'),
           ' · pris : ', chiffre(totPris),
@@ -3134,7 +3135,7 @@ lancer('TRACEUR', function () {
     if ([...e.children].some((c) => c.tagName === 'DIV')) return enTexte(e) + '\n';
     return (e.tagName === 'H4' ? '\n' : '') + [...e.childNodes].map((c) => (c.nodeName === 'BR' ? '\n' : c.textContent)).join('');
   }).join('\n');
-  const copier = el('button', 'width:100%;height:42px;font-size:16px;margin:8px 0;border:1px solid #88602c;border-radius:6px;background:#d3ac65;color:#222', 'Copier les résultats');
+  const copier = el('button', 'width:100%;height:42px;font-size:16px;margin:8px 0;border:1px solid #A8945A;border-radius:8px;background:#E2D19A;color:#222', 'Copier les résultats');
   copier.onclick = () => {
     const filtres = [{ mouv: 'Mouvements', statut: 'Vacances / bannis', alliance: 'Alliance' }[onglet]].concat(
       [choix, filtreAlli, filtreType, filtreStatut, filtreHeure, selAlli, selDe, selA]
@@ -3172,7 +3173,7 @@ lancer('TRACEUR', function () {
       .filter((j) => j.pseudo.toLowerCase().includes(q))
       .sort((a, b) => debut(a) - debut(b) || a.pseudo.localeCompare(b.pseudo)).slice(0, 8)
       .forEach((j) => {
-        const b = el('button', 'padding:10px 14px;font-size:16px;border:1px solid #88602c;border-radius:6px;background:#d3ac65;color:#222', j.pseudo);
+        const b = el('button', 'padding:10px 14px;font-size:16px;border:1px solid #A8945A;border-radius:8px;background:#E2D19A;color:#222', j.pseudo);
         b.onclick = () => {
           recherche.value = j.pseudo;
           suggestions.textContent = '';
@@ -3196,18 +3197,18 @@ lancer('TRACEUR', function () {
 
 
   panneau.id = 'fzTraceur';
-  const relief = 'box-shadow:inset 0 1px 2px #ffffff90,inset 0 -1px 3px #00000015,0 3px 5px #67491d50';
+  const relief = 'box-shadow:none';
   const style = el('style');
   style.textContent = `
-    #fzTraceur{background:radial-gradient(ellipse at top,#ead4a0,transparent 80%),linear-gradient(145deg,#dfc28a,#bc9455) !important;color:#38240e !important;border:2px solid #88602c !important;border-radius:16px !important;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Arial,sans-serif !important;text-align:left}
-    #fzTraceur button,#fzTraceur select{background:linear-gradient(180deg,#f5d99b,#c99b4e) !important;color:#38240e !important;border:1px solid #88602c !important;border-radius:8px !important;font-weight:600;${relief}}
-    #fzTraceur button.actif{background:linear-gradient(180deg,#a5d17c,#69a849 48%,#488333) !important}
-    #fzTraceur input{background:#eddbaf !important;color:#38240e !important;border:1px solid #88602c !important;border-radius:10px !important;padding:0 10px}
-    #fzTraceur h4{background:linear-gradient(180deg,#f4d58b,#d6a54b 48%,#b78330) !important;border:1px solid #88602c;border-radius:10px !important;${relief}}
+    #fzTraceur{background:#E2D19A !important;color:#000 !important;border:2px solid #A8945A !important;border-radius:8px !important;box-shadow:none;font-family:Verdana,Tahoma,sans-serif !important;text-align:left}
+    #fzTraceur button,#fzTraceur select{background:#EFE3B8 !important;color:#000 !important;border:1px solid #A8945A !important;border-radius:8px !important;font-weight:600;${relief}}
+    #fzTraceur button.actif{background:#CFE0A8 !important}
+    #fzTraceur input{background:#EFE3B8 !important;color:#000 !important;border:1px solid #A8945A !important;border-radius:8px !important;padding:0 10px}
+    #fzTraceur h4{background:#E2D19A !important;border:1px solid #A8945A;border-radius:8px !important;${relief}}
   `;
   document.head.append(style);
   const entete = el('div', 'position:relative;display:flex;justify-content:center;align-items:center;min-height:38px;margin-bottom:10px');
-  const titre = el('strong', 'background:linear-gradient(180deg,#f4d58b,#d6a54b 48%,#b78330);border:1px solid #88602c;border-radius:30px;padding:7px 28px;font-size:15px;text-transform:uppercase;' + relief, 'Traceur');
+  const titre = el('strong', 'background:#E2D19A;border:1px solid #A8945A;border-radius:8px;padding:7px 28px;font-size:15px;text-transform:uppercase;' + relief, 'Traceur');
   const fermer = el('button', 'position:absolute;left:0;padding:7px 12px;font-size:13px', 'Fermer');
   fermer.onclick = () => { panneau.style.display = 'none'; };
   entete.append(titre, fermer);
@@ -3271,7 +3272,7 @@ lancer('PONTE', function () {
         const finie = reste <= 0;
         if (!boite) {
             boite = document.createElement("div");
-            boite.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:65vw;padding:1px 7px;font-size:10.5px;line-height:15px;font-weight:bold;text-align:center;color:#fff;border-radius:6px;z-index:9999;";
+            boite.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:65vw;padding:1px 7px;font-size:10.5px;line-height:15px;font-weight:bold;text-align:center;color:#fff;border-radius:8px;z-index:9999;";
             const lien = document.createElement("a");
             lien.href = "/Reine.php";
             lien.style.color = "#fff";
@@ -3741,10 +3742,10 @@ lancer('INSPECTEUR', function () {
         'gap:5px',
         'padding:6px',
         'max-width:calc(100vw - 16px)',
-        'background:#dfc28a',
-        'border:2px solid #88602c',
+        'background:#E2D19A',
+        'border:2px solid #A8945A',
         'border-radius:8px',
-        'font:12px/1.2 Arial,sans-serif'
+        'font:12px/1.2 Verdana,Tahoma,sans-serif'
     ].join(';');
 
     const barreSelection = document.createElement('div');
@@ -3755,14 +3756,14 @@ lancer('INSPECTEUR', function () {
         'align-items:center',
         'gap:4px',
         'margin-bottom:2px',
-        'color:#38240e',
+        'color:#000',
         'font-size:11px'
     ].join(';');
 
     const labelSelecteur = document.createElement('span');
     labelSelecteur.dataset.fzInspecteur = '1';
     labelSelecteur.style.cssText =
-        'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#38240e';
+        'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#000';
 
     function creerBouton(texte, onClick, bg = '#fff', titre = '') {
         const b = document.createElement('button');
@@ -3775,7 +3776,7 @@ lancer('INSPECTEUR', function () {
             `background:${bg}`,
             'color:#111',
             'border:1px solid #111',
-            'border-radius:6px',
+            'border-radius:8px',
             'cursor:pointer',
             'font-weight:600'
         ].join(';');
@@ -4927,7 +4928,7 @@ lancer('EXPORT-TDC', function () {
     const hote = document.createElement('div');
     hote.id = 'fzProfiler';
     hote.hidden = true;
-    hote.style.cssText = 'position:fixed;inset:0;z-index:990;background:rgba(0,0,0,.45);font-family:Arial,sans-serif;text-align:left';
+    hote.style.cssText = 'position:fixed;inset:0;z-index:990;background:rgba(0,0,0,.45);font-family:Verdana,Tahoma,sans-serif;text-align:left';
 
     const shadow = hote.attachShadow({ mode: 'open' });
     shadow.innerHTML = `
@@ -4939,41 +4940,41 @@ lancer('EXPORT-TDC', function () {
           position: fixed; top: 88px; left: 0; right: 0; margin: 0 auto;
           width: 92vw; max-width: 680px; max-height: calc(100vh - 104px);
           display: flex; flex-direction: column; overflow: hidden;
-          background: radial-gradient(ellipse at top, #ead4a0, transparent 80%), linear-gradient(145deg, #dfc28a, #bc9455);
-          color: #38240e; border: 2px solid #88602c; border-radius: 16px;
-          box-shadow: 0 10px 28px rgba(0,0,0,.5); font: 14px/1.4 Arial, sans-serif;
+          background: #E2D19A;
+          color: #000; border: 2px solid #A8945A; border-radius: 8px;
+          box-shadow: none; font: 14px/1.4 Verdana,Tahoma,sans-serif;
         }
         .top {
           display: flex; align-items: center; justify-content: space-between; gap: 8px;
-          padding: 10px 14px; background: linear-gradient(180deg, #f4d58b, #d6a54b 48%, #b78330);
-          border-bottom: 1px solid #88602c; flex-shrink: 0; position: relative; z-index: 2;
+          padding: 10px 14px; background: #E2D19A;
+          border-bottom: 1px solid #A8945A; flex-shrink: 0; position: relative; z-index: 2;
         }
         .title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; text-transform: uppercase; }
         .badge-src {
-          display: inline-block; padding: 2px 8px; border-radius: 999px;
-          font-size: 11px; font-weight: 700; background: #fff4d9; color: #5d3d14;
-          border: 1px solid #88602c;
+          display: inline-block; padding: 2px 8px; border-radius: 8px;
+          font-size: 11px; font-weight: 700; background: #EFE3B8; color: #000;
+          border: 1px solid #A8945A;
         }
         .btn {
-          background: linear-gradient(180deg, #f5d99b, #c99b4e); color: #38240e;
-          border: 1px solid #88602c; border-radius: 8px; padding: 6px 12px;
-          font: 600 13px Arial, sans-serif; cursor: pointer;
-          box-shadow: inset 0 1px 2px #ffffff90, 0 2px 4px rgba(0,0,0,.2);
+          background: #EFE3B8; color: #000;
+          border:1px solid #8a784a; border-radius: 8px; padding: 6px 12px;
+          font: 600 13px Verdana,Tahoma,sans-serif; cursor: pointer;
+          box-shadow: none;
         }
-        .btn:hover { background: linear-gradient(180deg, #ffe4ac, #dab064); }
-        .btn.primary { background: linear-gradient(180deg, #a5d17c, #69a849 48%, #488333); color: #16220b; }
+        .btn:hover { background: #F7EFD2; }
+        .btn.primary { background: #CFE0A8; color: #16220b; }
         .body { padding: 12px; overflow: auto; min-height: 0; display: grid; gap: 10px; }
         .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
         input[type="text"], select {
-          background: #eddbaf; color: #38240e; border: 1px solid #88602c;
+          background: #EFE3B8; color: #000; border: 1px solid #A8945A;
           border-radius: 8px; padding: 7px 10px; font-size: 14px;
         }
         .input-wrap { position: relative; flex: 1; min-width: 180px; display: flex; }
         input[type="text"] { width: 100%; min-width: 0; }
         .suggest-list {
           position: absolute; top: 100%; left: 0; right: 0; z-index: 20;
-          margin-top: 2px; background: #fff8e7; border: 1px solid #88602c;
-          border-radius: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.3);
+          margin-top: 2px; background: #EFE3B8; border: 1px solid #A8945A;
+          border-radius: 8px; box-shadow: none;
           max-height: 240px; overflow-y: auto;
         }
         .suggest-item {
@@ -4982,7 +4983,7 @@ lancer('EXPORT-TDC', function () {
           border-bottom: 1px solid rgba(136,96,44,.18);
         }
         .suggest-item:last-child { border-bottom: none; }
-        .suggest-item:hover { background: #f3dba3; }
+        .suggest-item:hover { background: #E2D19A; }
 
         /* Ligne d'options : alignement net case + sélecteur */
         .options-grid {
@@ -4996,7 +4997,7 @@ lancer('EXPORT-TDC', function () {
           justify-content: space-between;
           gap: 8px;
           padding: 6px 8px;
-          border-radius: 9px;
+          border-radius: 8px;
           background: rgba(255,244,217,.45);
           border: 1px solid rgba(136,96,44,.35);
         }
@@ -5011,7 +5012,7 @@ lancer('EXPORT-TDC', function () {
           gap: 7px;
           font-size: 12px;
           font-weight: 700;
-          color: #38240e;
+          color: #000;
           cursor: pointer;
           user-select: none;
           margin: 0;
@@ -5026,9 +5027,9 @@ lancer('EXPORT-TDC', function () {
           height: 18px;
           margin: 0;
           padding: 0;
-          border: 1.5px solid #6b491c;
-          border-radius: 5px;
-          background: #fff8e7;
+          border: 1.5px solid #A8945A;
+          border-radius: 8px;
+          background: #EFE3B8;
           cursor: pointer;
         }
         .chk input[type="checkbox"]:checked {
@@ -5048,23 +5049,23 @@ lancer('EXPORT-TDC', function () {
         }
 
         .card {
-          background: linear-gradient(150deg, #f3dba3, #d3ac65); border: 1px solid #88602c;
-          border-radius: 10px; padding: 10px; display: grid; gap: 6px;
+          background: #E2D19A; border: 1px solid #A8945A;
+          border-radius: 8px; padding: 10px; display: grid; gap: 6px;
         }
-        .card h4 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; color: #5d3d14; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        .row { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px; background: rgba(255,244,217,.55); border-radius: 6px; }
+        .card h4 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; color: #000; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .row { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px; background: rgba(255,244,217,.55); border-radius: 8px; }
         .pct { font-weight: 700; color: #7a3b00; }
         .blocs-trigger {
           all: unset;
           cursor: pointer;
           text-decoration: underline;
           font-weight: 700;
-          color: #5d3d14;
+          color: #000;
           display: inline-flex;
           align-items: center;
           gap: 4px;
         }
-        .blocs-trigger:hover { color: #38240e; }
+        .blocs-trigger:hover { color: #000; }
         .blocs-menu {
           margin-top: 6px;
           display: grid;
@@ -5073,9 +5074,9 @@ lancer('EXPORT-TDC', function () {
           overflow: auto;
           padding: 8px;
           background: rgba(255,248,231,.82);
-          border: 1px solid #88602c;
-          border-radius: 10px;
-          box-shadow: inset 0 1px 3px rgba(0,0,0,.12);
+          border: 1px solid #A8945A;
+          border-radius: 8px;
+          box-shadow: none;
         }
         .blocs-menu[hidden] { display: none !important; }
         .blocs-item {
@@ -5083,15 +5084,15 @@ lancer('EXPORT-TDC', function () {
           padding: 5px 8px;
           background: rgba(255,255,255,.72);
           border: 1px solid rgba(136,96,44,.25);
-          border-radius: 7px;
+          border-radius: 8px;
         }
         textarea {
-          width: 100%; min-height: 130px; background: #fff8e7; color: #2b1b09;
-          border: 1px solid #88602c; border-radius: 8px; padding: 8px;
+          width: 100%; min-height: 130px; background: #EFE3B8; color: #000;
+          border: 1px solid #A8945A; border-radius: 8px; padding: 8px;
           font: 12px/1.4 Consolas, monospace; resize: vertical;
         }
         .warn { color: #9c0f20; font-weight: 600; font-size: 12px; }
-        .muted { color: #6c552b; font-size: 12px; }
+        .muted { color: #3D3418; font-size: 12px; }
       </style>
       <div class="wrap" id="p_wrap">
         <div class="top">
@@ -5531,11 +5532,11 @@ lancer('EXPORT-TDC', function () {
         'align-items:center',
         'margin:6px 8px',
         'padding:5px 11px',
-        'background:linear-gradient(180deg,#f5d99b,#c99b4e)',
-        'color:#38240e',
-        'border:1px solid #88602c',
+        'background:#EFE3B8',
+        'color:#000',
+        'border:1px solid #A8945A',
         'border-radius:8px',
-        'box-shadow:0 2px 6px rgba(0,0,0,.25)',
+        'box-shadow:none',
         'cursor:pointer',
         'position:relative',
         'z-index:980'
@@ -5934,9 +5935,9 @@ lancer('TABLEAU-BORD', function () {
         popupEl.style.background = '#2a2b28';
         popupEl.style.color = '#ece8de';
         popupEl.style.border = '1px solid #6c6a62';
-        popupEl.style.borderRadius = '4px';
-        popupEl.style.boxShadow = '0 8px 22px rgba(0,0,0,0.7)';
-        popupEl.style.fontFamily = 'Arial,Helvetica,sans-serif';
+        popupEl.style.borderRadius = '8px';
+        popupEl.style.boxShadow = 'none';
+        popupEl.style.fontFamily = 'Verdana,Tahoma,sans-serif';
         popupEl.style.fontSize = '12px';
         popupEl.style.lineHeight = '1.32';
         popupEl.style.opacity = '1';
@@ -6775,17 +6776,17 @@ function outilsLaboReine(partie) {
       .fz_conseilCadre {
         margin: 2px 0;
         border: 1px solid rgb(166, 144, 86);
-        border-radius: 2px;
+        border-radius: 8px;
         background: rgb(215, 195, 132);
         color: rgb(0, 0, 0);
-        font-family: Verdana, Arial, sans-serif;
-        font-size: 9px;
+        font-family: Verdana,Tahoma,sans-serif;
+        font-size: 14.4px;
         line-height: 1.22;
         overflow: hidden;
       }
       .fz_conseilBandeau {
         padding: 2px 6px;
-        font-size: 9px;
+        font-size: 14.4px;
         font-weight: bold;
         cursor: pointer;
         user-select: none;
@@ -6805,7 +6806,7 @@ function outilsLaboReine(partie) {
       .fz_conseilCorps {
         padding: 4px 6px;
         background: rgb(215, 195, 132);
-        font-size: 9px;
+        font-size: 14.4px;
         color: rgb(0, 0, 0);
       }
       .fz_conseilCorps p {
@@ -6822,14 +6823,14 @@ function outilsLaboReine(partie) {
         justify-content: space-between;
         gap: 6px;
         margin-bottom: 2px;
-        font-size: 10px;
+        font-size: 14.4px;
         font-weight: bold;
         color: rgb(0, 0, 0);
       }
       .fz_conseilPiste {
         height: 5px;
         background: rgb(182, 160, 98);
-        border-radius: 2px;
+        border-radius: 8px;
         overflow: hidden;
       }
       .fz_conseilPiste > span {
@@ -6847,7 +6848,7 @@ function outilsLaboReine(partie) {
       .fz_conseilTableau {
         width: 100%;
         border-collapse: collapse;
-        font-size: 9.5px;
+        font-size: 14.4px;
         color: rgb(0, 0, 0);
       }
       .fz_conseilTableau th, .fz_conseilTableau td {
@@ -6864,12 +6865,12 @@ function outilsLaboReine(partie) {
       }
       .fz_conseilNote {
         margin-top: 5px;
-        font-size: 9.5px;
+        font-size: 14.4px;
         color: rgb(42, 33, 20);
       }
       .fz_conseilMaj {
         margin-left: 6px;
-        font-size: 9.5px;
+        font-size: 14.4px;
         font-weight: normal;
         text-decoration: underline;
         cursor: pointer;
@@ -6881,16 +6882,16 @@ function outilsLaboReine(partie) {
         gap: 5px;
         margin: 0 0 7px 0;
         flex-wrap: wrap;
-        font-size: 10px;
+        font-size: 14.4px;
       }
       .fz_conseilBtnStat {
         padding: 2px 6px;
-        border: 1px solid rgb(152, 130, 74);
-        border-radius: 3px;
+        border:1px solid #8a784a;
+        border-radius: 8px;
         background: rgb(229, 212, 156);
         color: rgb(28, 19, 10);
         font-family: inherit;
-        font-size: 9px;
+        font-size: 14.4px;
         font-weight: bold;
         line-height: 1.15;
         cursor: pointer;
@@ -6904,11 +6905,11 @@ function outilsLaboReine(partie) {
         background: rgb(46, 115, 78);
         color: rgb(255, 255, 255);
         border-color: rgb(33, 86, 58);
-        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+        box-shadow: none;
       }
       .fz_conseilUnites summary {
         cursor: pointer;
-        font-size: 10px;
+        font-size: 14.4px;
         font-weight: bold;
         color: rgb(0, 0, 0);
       }
@@ -7551,7 +7552,7 @@ function outilsLaboReine(partie) {
     const box = document.createElement("div");
     box.id = "fz_diag_couleurs_box";
     box.style.cssText =
-      "margin:6px;padding:8px;background:#fff8e7;color:#22160a;border:2px solid #8b6938;border-radius:4px;font-family:monospace;font-size:10px;line-height:1.35;white-space:pre-wrap;word-break:break-word;position:relative;z-index:99999;";
+      "margin:6px;padding:8px;background:#EFE3B8;color:#000;border:2px solid #A8945A;border-radius:8px;font-family:monospace;font-size:10px;line-height:1.35;white-space:pre-wrap;word-break:break-word;position:relative;z-index:99999;";
 
     const titre = document.createElement("div");
     titre.style.cssText = "font-weight:bold;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;";
@@ -7982,7 +7983,7 @@ function outilsLaboReine(partie) {
     const box = document.createElement("div");
     box.id = "fz_diag_reine_box";
     box.style.cssText =
-      "margin:6px;padding:8px;background:#fff8e7;color:#1f150a;border:2px solid #8b6938;border-radius:4px;font-family:monospace;font-size:10px;line-height:1.35;white-space:pre-wrap;word-break:break-word;position:relative;z-index:99999;";
+      "margin:6px;padding:8px;background:#EFE3B8;color:#000;border:2px solid #A8945A;border-radius:8px;font-family:monospace;font-size:10px;line-height:1.35;white-space:pre-wrap;word-break:break-word;position:relative;z-index:99999;";
 
     const head = document.createElement("div");
     head.style.cssText = "font-weight:bold;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;";
@@ -8134,7 +8135,7 @@ const etatLignes = {};
       "align-items:center",
       "justify-content:center",
       "padding:10px",
-      "font-family:Verdana,Arial,sans-serif",
+      "font-family:Verdana,Tahoma,sans-serif",
     ].join(";");
 
     const fenetre = document.createElement("div");
@@ -8142,11 +8143,11 @@ const etatLignes = {};
       "width:100%",
       "max-width:520px",
       "max-height:88vh",
-      "background:#e7d9ad",
-      "color:#1b1307",
-      "border:2px solid #7d622b",
-      "border-radius:5px",
-      "box-shadow:0 8px 28px rgba(0,0,0,0.45)",
+      "background:#D8C58A",
+      "color:#000",
+      "border:2px solid #A8945A",
+      "border-radius:8px",
+      "box-shadow:none",
       "display:flex",
       "flex-direction:column",
       "overflow:hidden",
@@ -8158,8 +8159,8 @@ const etatLignes = {};
       "align-items:center",
       "justify-content:space-between",
       "padding:8px 10px",
-      "background:#cbb679",
-      "border-bottom:1px solid #8e7237",
+      "background:#D8C58A",
+      "border-bottom:1px solid #A8945A",
       "font-weight:bold",
       "font-size:12px",
     ].join(";");
@@ -8175,7 +8176,7 @@ const etatLignes = {};
       "background:#b64635",
       "color:#fff",
       "border:1px solid #7d291d",
-      "border-radius:3px",
+      "border-radius:8px",
       "padding:2px 7px",
       "font-weight:bold",
       "cursor:pointer",
@@ -8195,8 +8196,8 @@ const etatLignes = {};
       "justify-content:space-between",
       "gap:8px",
       "padding:8px 10px",
-      "background:#dcc98e",
-      "border-bottom:1px solid #9c8044",
+      "background:#E2D19A",
+      "border-bottom:1px solid #A8945A",
       "font-size:11px",
       "flex-wrap:wrap",
     ].join(";");
@@ -8214,7 +8215,7 @@ const etatLignes = {};
     btnMoinsNiv.textContent = "▼";
     btnMoinsNiv.title = "Diminuer le niveau";
     btnMoinsNiv.style.cssText =
-      "padding:2px 7px;background:#efe2b9;border:1px solid #7d622b;border-radius:3px;cursor:pointer;font-weight:bold;font-size:11px;";
+      "padding:2px 7px;background:#D8C58A;border:1px solid #A8945A;border-radius:8px;cursor:pointer;font-weight:bold;font-size:11px;";
 
     const inputNiveau = document.createElement("input");
     inputNiveau.id = "fz_simu_tdp_input";
@@ -8224,14 +8225,14 @@ const etatLignes = {};
     inputNiveau.value = String(niveauTotal);
     inputNiveau.title = "Somme auto de TDP + Couveuse + Solarium, modifiable à la main";
     inputNiveau.style.cssText =
-      "width:68px;padding:3px 5px;background:#fff;color:#000;border:1px solid #7d622b;border-radius:3px;font-size:11px;font-weight:bold;text-align:center;";
+      "width:68px;padding:3px 5px;background:#fff;color:#000;border:1px solid #A8945A;border-radius:8px;font-size:11px;font-weight:bold;text-align:center;";
 
     const btnPlusNiv = document.createElement("button");
     btnPlusNiv.type = "button";
     btnPlusNiv.textContent = "▲";
     btnPlusNiv.title = "Augmenter le niveau";
     btnPlusNiv.style.cssText =
-      "padding:2px 7px;background:#efe2b9;border:1px solid #7d622b;border-radius:3px;cursor:pointer;font-weight:bold;font-size:11px;";
+      "padding:2px 7px;background:#D8C58A;border:1px solid #A8945A;border-radius:8px;cursor:pointer;font-weight:bold;font-size:11px;";
 
     const zoneGaucheNiv = document.createElement("div");
     zoneGaucheNiv.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
@@ -8242,7 +8243,7 @@ const etatLignes = {};
     zoneGaucheNiv.appendChild(controleNiv);
 
     const bonusInfo = document.createElement("span");
-    bonusInfo.style.cssText = "font-size:10.5px;font-weight:bold;color:#1b1307;white-space:nowrap;";
+    bonusInfo.style.cssText = "font-size:10.5px;font-weight:bold;color:#000;white-space:nowrap;";
 
     barreTdp.appendChild(zoneGaucheNiv);
     barreTdp.appendChild(bonusInfo);
@@ -8252,14 +8253,14 @@ const etatLignes = {};
 
     const table = document.createElement("table");
     table.style.cssText =
-      "width:100%;border-collapse:collapse;font-size:11px;background:#f4ebd0;";
+      "width:100%;border-collapse:collapse;font-size:11px;background:#EFE3B8;";
 
     table.innerHTML = `
       <thead>
-        <tr style="background:#cbb679;color:#1b1307;text-align:left;">
-          <th style="padding:5px 6px;border-bottom:1px solid #8e7237;">Unité</th>
-          <th style="padding:5px 6px;border-bottom:1px solid #8e7237;">Nombre</th>
-          <th style="padding:5px 6px;border-bottom:1px solid #8e7237;">Temps</th>
+        <tr style="background:#D8C58A;color:#000;text-align:left;">
+          <th style="padding:5px 6px;border-bottom:1px solid #A8945A;">Unité</th>
+          <th style="padding:5px 6px;border-bottom:1px solid #A8945A;">Nombre</th>
+          <th style="padding:5px 6px;border-bottom:1px solid #A8945A;">Temps</th>
         </tr>
       </thead>
       <tbody></tbody>
@@ -8275,7 +8276,7 @@ const etatLignes = {};
 
       const tdUnite = document.createElement("td");
       tdUnite.textContent = info.nom;
-      tdUnite.style.cssText = "padding:4px 6px;font-weight:bold;color:#1b1307;";
+      tdUnite.style.cssText = "padding:4px 6px;font-weight:bold;color:#000;";
 
       const tdNombre = document.createElement("td");
       tdNombre.style.cssText = "padding:4px 6px;";
@@ -8284,7 +8285,7 @@ const etatLignes = {};
       inpNombre.type = "text";
       inpNombre.value = String(etatLignes[cle].nombre);
       inpNombre.style.cssText =
-        "width:96px;padding:2px 5px;background:#fff;color:#000;border:1px solid #8e7237;border-radius:2px;font-size:10.5px;text-align:right;";
+        "width:96px;padding:2px 5px;background:#fff;color:#000;border:1px solid #A8945A;border-radius:8px;font-size:10.5px;text-align:right;";
 
       const tdTemps = document.createElement("td");
       tdTemps.style.cssText = "padding:4px 6px;";
@@ -8293,7 +8294,7 @@ const etatLignes = {};
       inpTemps.type = "text";
       inpTemps.value = formaterDureeCourte(etatLignes[cle].tempsSec);
       inpTemps.style.cssText =
-        "width:118px;padding:2px 5px;background:#fff;color:#000;border:1px solid #8e7237;border-radius:2px;font-size:10.5px;";
+        "width:118px;padding:2px 5px;background:#fff;color:#000;border:1px solid #A8945A;border-radius:8px;font-size:10.5px;";
 
       tdNombre.appendChild(inpNombre);
       tdTemps.appendChild(inpTemps);
@@ -8388,8 +8389,8 @@ const etatLignes = {};
     const blocTdpInverse = document.createElement("div");
     blocTdpInverse.style.cssText = [
       "padding:8px 10px",
-      "background:#dfd09c",
-      "border-top:1px solid #9c8044",
+      "background:#D8C58A",
+      "border-top:1px solid #A8945A",
       "font-size:10.5px",
       "display:flex",
       "flex-direction:column",
@@ -8398,14 +8399,14 @@ const etatLignes = {};
 
     const titreInverse = document.createElement("div");
     titreInverse.textContent = "Trouver le niveau depuis troupes + durée";
-    titreInverse.style.cssText = "font-weight:bold;color:#1b1307;";
+    titreInverse.style.cssText = "font-weight:bold;color:#000;";
 
     const ligneChampsInverse = document.createElement("div");
     ligneChampsInverse.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
 
     const selectUniteInv = document.createElement("select");
     selectUniteInv.style.cssText =
-      "padding:3px 5px;background:#fff;color:#000;border:1px solid #7d622b;border-radius:3px;font-size:10.5px;max-width:155px;";
+      "padding:3px 5px;background:#fff;color:#000;border:1px solid #A8945A;border-radius:8px;font-size:10.5px;max-width:155px;";
     for (const cle of clesUnites) {
       const opt = document.createElement("option");
       opt.value = cle;
@@ -8419,7 +8420,7 @@ const etatLignes = {};
     inpQteInv.placeholder = "Nombre";
     inpQteInv.value = "";
     inpQteInv.style.cssText =
-      "width:105px;padding:3px 5px;background:#fff;color:#000;border:1px solid #7d622b;border-radius:3px;font-size:10.5px;text-align:right;";
+      "width:105px;padding:3px 5px;background:#fff;color:#000;border:1px solid #A8945A;border-radius:8px;font-size:10.5px;text-align:right;";
 
     function creerCaseDuree(labelTxt, valInit, largeurPx = 46) {
       const wrap = document.createElement("span");
@@ -8430,10 +8431,10 @@ const etatLignes = {};
       inp.step = "any";
       inp.value = String(valInit);
       inp.title = labelTxt;
-      inp.style.cssText = `width:${largeurPx}px;padding:3px 4px;background:#fff;color:#000;border:1px solid #7d622b;border-radius:3px;font-size:10.5px;text-align:right;`;
+      inp.style.cssText = `width:${largeurPx}px;padding:3px 4px;background:#fff;color:#000;border:1px solid #A8945A;border-radius:8px;font-size:10.5px;text-align:right;`;
       const lbl = document.createElement("span");
       lbl.textContent = labelTxt;
-      lbl.style.cssText = "font-size:10px;color:#1b1307;";
+      lbl.style.cssText = "font-size:10px;color:#000;";
       wrap.appendChild(inp);
       wrap.appendChild(lbl);
       return { wrap, inp };
@@ -8448,13 +8449,13 @@ const etatLignes = {};
     ligneResultatInv.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;";
 
     const resultatNivSpan = document.createElement("span");
-    resultatNivSpan.style.cssText = "font-weight:bold;color:#1b1307;";
+    resultatNivSpan.style.cssText = "font-weight:bold;color:#000;";
 
     const btnAppliquerNiv = document.createElement("button");
     btnAppliquerNiv.type = "button";
     btnAppliquerNiv.textContent = "Appliquer ce niveau";
     btnAppliquerNiv.style.cssText =
-      "padding:3px 8px;background:#efe2b9;color:#1b1307;border:1px solid #7d622b;border-radius:3px;cursor:pointer;font-weight:bold;font-size:10.5px;";
+      "padding:3px 8px;background:#D8C58A;color:#000;border:1px solid #A8945A;border-radius:8px;cursor:pointer;font-weight:bold;font-size:10.5px;";
 
     let dernierNivCalcule = null;
 
@@ -8645,11 +8646,11 @@ const etatLignes = {};
       "display:inline-block",
       "margin-left:auto",
       "padding:5px 11px",
-      "background:#cbb679",
-      "color:#1b1307",
-      "border:1px solid #7d622b",
-      "border-radius:4px",
-      "font-family:Verdana,Arial,sans-serif",
+      "background:#D8C58A",
+      "color:#000",
+      "border:1px solid #A8945A",
+      "border-radius:8px",
+      "font-family:Verdana,Tahoma,sans-serif",
       "font-size:11.5px",
       "font-weight:bold",
       "line-height:1.25",
@@ -8657,7 +8658,7 @@ const etatLignes = {};
       "cursor:pointer",
       "white-space:nowrap",
       "flex-shrink:0",
-      "box-shadow:0 1px 2px rgba(0,0,0,0.18)",
+      "box-shadow:none",
     ].join(";");
   }
 
@@ -9108,7 +9109,7 @@ lancer('CHASSEURS', function () {
         function erreur(msg){
             console.error("Chasseurs : page attaque -", msg);
             var d = document.createElement("div");
-            d.style.cssText = "color:#a94442;background:#f2dede;font:12px Arial,sans-serif;padding:4px 8px;margin:4px;text-align:center";
+            d.style.cssText = "color:#a94442;background:#f2dede;font:12px Verdana,Tahoma,sans-serif;padding:4px 8px;margin:4px;text-align:center";
             d.textContent = "Chasseurs (flood) : " + msg;
             var c = document.getElementById("centre") || document.body;
             c.insertBefore(d, c.firstChild);
@@ -9153,7 +9154,7 @@ lancer('CHASSEURS', function () {
         /* ---- styles ---- */
         var st = document.createElement("style");
         st.textContent = "#fz_btnSynchro,#fz_btnLancer{display:inline-block}#fz_btnLancer{float:right}"
-            + ".fz_btn{cursor:pointer;font-size:1.1em;padding:6px 20px;border:0;transition:box-shadow .5s ease-in-out}.fz_btn:hover{box-shadow:inset 0 0 10px 0 #aba}"
+            + ".fz_btn{cursor:pointer;font-size:1.1em;padding:6px 20px;border:0;transition:box-shadow .5s ease-in-out}.fz_btn:hover{box-shadow:none}"
             + ".fz_ok{color:#3c763d;background:#dff0d8}.fz_ko{color:#a94442;background:#f2dede}.fz_info{color:#31708f;background:#d9edf7}"
             + "#fz_synchro{margin-top:10px}#fz_sonder{margin-left:10px}"
             + "#fz_simulationFlood{width:100%;border-collapse:collapse}#fz_simulationFlood tr{height:22px}#fz_simulationFlood input,#fz_simulationFlood select{max-width:100%;box-sizing:border-box}"
@@ -9467,8 +9468,8 @@ lancer('CHASSEURS', function () {
         if (!document.getElementById("fz_legendeChasseurs")){
             var d = document.createElement("div");
             d.id = "fz_legendeChasseurs";
-            d.style.cssText = "font:12px/1.3 Arial,sans-serif;font-weight:normal;text-align:left;margin:4px 0;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-start;max-width:100%;";
-            var S = "font:15px/1.3 Arial,sans-serif;padding:2px 6px;border-radius:3px;";
+            d.style.cssText = "font:12px/1.3 Verdana,Tahoma,sans-serif;font-weight:normal;text-align:left;margin:4px 0;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-start;max-width:100%;";
+            var S = "font:15px/1.3 Verdana,Tahoma,sans-serif;padding:2px 6px;border-radius:8px;";
             d.innerHTML = '<span style="background:' + COULEUR_ROUGE + ';' + S + '">Rentré de chasse</span>'
                 + '<span style="background:' + COULEUR_VERT + ';' + S + '">Retour avant le mien</span>';
             var titreMembres = Array.prototype.find.call(document.querySelectorAll(".simulateur h2"), function(h){ return h.textContent.trim().indexOf("Les membres de l") === 0; });
@@ -9630,7 +9631,7 @@ lancer('CHASSEURS', function () {
 
         var box = document.createElement("fieldset");
         box.id = "fz_multifloodChasseurs";
-        box.style.cssText = "margin-bottom:14px;padding:10px;border:1px solid #888;border-radius:4px;font:12px/1.4 Arial,sans-serif;";
+        box.style.cssText = "margin-bottom:14px;padding:10px;border:1px solid #888;border-radius:8px;font:12px/1.4 Verdana,Tahoma,sans-serif;";
         box.innerHTML =
             '<legend><span class="titre">Multiflood Chasseurs à portée</span></legend>' +
             '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;">' +
@@ -9706,7 +9707,7 @@ lancer('CHASSEURS', function () {
                     ? '<span style="color:#666;">Non sélectionné</span>'
                     : (infoSeq && infoSeq.valide
                         ? '<span style="color:#2e6f2e;font-weight:bold;">✓ ' + infoSeq.raison + '</span>'
-                        : '<span style="color:#b31212;font-weight:bold;">⚠ ' + (infoSeq ? infoSeq.raison : "Hors de portée") + '</span>');
+                        : '<span style="color:#C5130F;font-weight:bold;">⚠ ' + (infoSeq ? infoSeq.raison : "Hors de portée") + '</span>');
 
                 html += '<tr style="background:' + bg + ';border-bottom:1px solid rgba(0,0,0,0.08);">' +
                     '<td><input type="checkbox" class="fz_mf_chk" data-cle="' + c.cle + '"' + (coche ? ' checked' : '') + '></td>' +
@@ -9823,13 +9824,13 @@ lancer('CHASSEURS', function () {
             if (bloques.length) {
                 bloques.forEach(function (b) { etatSelection[b.cle] = false; });
                 rendreListe();
-                statutEl.style.color = "#b31212";
+                statutEl.style.color = "#C5130F";
                 statutEl.textContent = "Cible(s) hors de portée après arrivée précédente décochée(s) : vérifiez avant envoi (" + aEnvoyer.length + " prête(s)).";
                 return;
             }
 
             if (!aEnvoyer.length) {
-                statutEl.style.color = "#b31212";
+                statutEl.style.color = "#C5130F";
                 statutEl.textContent = "Aucune cible valide avec ID d'attaque disponible.";
                 return;
             }
@@ -9860,17 +9861,17 @@ lancer('CHASSEURS', function () {
 
                 var overlay = document.createElement("div");
                 overlay.id = "fz_mf_recap_modal";
-                overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;font:13px/1.45 Arial,sans-serif;";
+                overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;font:13px/1.45 Verdana,Tahoma,sans-serif;";
 
                 var modal = document.createElement("div");
-                modal.style.cssText = "background:#fff;color:#222;max-width:640px;width:100%;max-height:85vh;overflow:auto;border-radius:6px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,0.35);";
+                modal.style.cssText = "background:#fff;color:#222;max-width:640px;width:100%;max-height:85vh;overflow:auto;border-radius:8px;padding:16px;box-shadow:none;";
 
                 var rowsHtml = logsRecap.map(function (item) {
                     var estOk = item.statut === "ok";
                     var bgRow = estOk ? "rgba(60,180,75,0.16)" : "rgba(220,60,60,0.16)";
                     var badge = estOk
                         ? '<span style="color:#1f6f26;font-weight:bold;">✓ Succès</span>'
-                        : '<span style="color:#b31212;font-weight:bold;">✗ Échec</span>';
+                        : '<span style="color:#C5130F;font-weight:bold;">✗ Échec</span>';
                     return '<tr style="background:' + bgRow + ';border-bottom:1px solid #ddd;">' +
                         '<td style="padding:6px 8px;">' + badge + '</td>' +
                         '<td style="padding:6px 8px;font-weight:bold;">' + escHtml(item.pseudo) + '</td>' +
@@ -9885,7 +9886,7 @@ lancer('CHASSEURS', function () {
                     '</div>' +
                     '<div style="margin-bottom:10px;display:flex;gap:12px;flex-wrap:wrap;">' +
                         '<span style="color:#1f6f26;font-weight:bold;">Envois réussis : ' + okItems.length + '</span>' +
-                        '<span style="color:#b31212;font-weight:bold;">Échecs : ' + koItems.length + '</span>' +
+                        '<span style="color:#C5130F;font-weight:bold;">Échecs : ' + koItems.length + '</span>' +
                     '</div>' +
                     '<table style="width:100%;border-collapse:collapse;">' +
                         '<tr style="background:#f2f2f2;font-weight:bold;border-bottom:2px solid #bbb;">' +
@@ -9913,7 +9914,7 @@ lancer('CHASSEURS', function () {
             function mettreEnPause(message, cb) {
                 enPause = true;
                 repriseCallback = cb;
-                statutEl.style.color = "#b31212";
+                statutEl.style.color = "#C5130F";
                 statutEl.textContent = message + " (EN PAUSE — cliquez sur Reprendre)";
                 if (btnReprendre) btnReprendre.style.display = "";
                 if (btnRecap && logsRecap.length) btnRecap.style.display = "";
@@ -9936,7 +9937,7 @@ lancer('CHASSEURS', function () {
                 if (idxEnvoi >= aEnvoyer.length) {
                     if (btnReprendre) btnReprendre.style.display = "none";
                     if (btnRecap && logsRecap.length) btnRecap.style.display = "";
-                    statutEl.style.color = envoyesKo ? "#b31212" : "#2e6f2e";
+                    statutEl.style.color = envoyesKo ? "#C5130F" : "#2e6f2e";
                     statutEl.textContent = "Multiflood terminé : " + envoyesOk + " envoyé(s), " + envoyesKo + " échec(s).";
                     ouvrirFenetreRecap();
                     return;
@@ -9956,7 +9957,7 @@ lancer('CHASSEURS', function () {
                             pseudo: cible.pseudo,
                             detail: "Aucune unité disponible"
                         });
-                        statutEl.style.color = "#b31212";
+                        statutEl.style.color = "#C5130F";
                         statutEl.textContent = "Aucune unité disponible pour " + cible.pseudo + " (" + (idxEnvoi) + "/" + aEnvoyer.length + ").";
                         setTimeout(envoyerSuivant, 600);
                         return;
@@ -10027,7 +10028,7 @@ lancer('CHASSEURS', function () {
                             pseudo: cible.pseudo,
                             detail: "Cible hors de portée lors de l'envoi"
                         });
-                        statutEl.style.color = "#b31212";
+                        statutEl.style.color = "#C5130F";
                         statutEl.textContent = "Cible hors de portée lors de l'envoi : " + cible.pseudo + ".";
                         setTimeout(envoyerSuivant, 600);
                         return;
@@ -10225,12 +10226,12 @@ const WIDGET_ID = 'fz-horloge-autonome';
             'display:none',
             'position:fixed',
             'padding:7px 8px',
-            'border:1px solid #88602c',
-            'border-radius:3px',
-            'background:#f7ebd2',
-            'color:#38240e',
-            'font:11px/1.3 Arial,sans-serif',
-            'box-shadow:0 2px 6px rgba(0,0,0,0.35)',
+            'border:1px solid #A8945A',
+            'border-radius:8px',
+            'background:#EFE3B8',
+            'color:#000',
+            'font:11px/1.3 Verdana,Tahoma,sans-serif',
+            'box-shadow:none',
             'z-index:2147483647',
             'min-width:170px',
             'user-select:none'
@@ -10238,11 +10239,11 @@ const WIDGET_ID = 'fz-horloge-autonome';
 
         const btnMiniStyle = [
             'padding:1px 6px',
-            'border:1px solid #88602c',
-            'border-radius:2px',
-            'background:#dfc28a',
-            'color:#38240e',
-            'font:bold 10px Arial,sans-serif',
+            'border:1px solid #A8945A',
+            'border-radius:8px',
+            'background:#E2D19A',
+            'color:#000',
+            'font:bold 10px Verdana,Tahoma,sans-serif',
             'cursor:pointer'
         ].join(';');
 
@@ -10260,11 +10261,11 @@ const WIDGET_ID = 'fz-horloge-autonome';
         inputMs.style.cssText = [
             'width:64px',
             'padding:1px 4px',
-            'border:1px solid #88602c',
-            'border-radius:2px',
-            'background:#fffdf7',
-            'color:#38240e',
-            'font:11px Arial,sans-serif',
+            'border:1px solid #A8945A',
+            'border-radius:8px',
+            'background:#EFE3B8',
+            'color:#000',
+            'font:11px Verdana,Tahoma,sans-serif',
             'text-align:right'
         ].join(';');
 
@@ -10357,13 +10358,13 @@ const WIDGET_ID = 'fz-horloge-autonome';
             'position:fixed',
             'height:18px',
             'padding:0 5px',
-            'border:1px solid #88602c',
-            'border-radius:3px',
-            'background:#dfc28a',
-            'color:#38240e',
-            'font:bold 10px/16px Arial,sans-serif',
+            'border:1px solid #A8945A',
+            'border-radius:8px',
+            'background:#E2D19A',
+            'color:#000',
+            'font:bold 10px/16px Verdana,Tahoma,sans-serif',
             'cursor:pointer',
-            'box-shadow:0 1px 2px rgba(0,0,0,0.35)',
+            'box-shadow:none',
             'z-index:2147483647'
         ].join(';');
         btn.append(creerEngrenageSvg(), document.createTextNode('Horloge'));
@@ -10391,12 +10392,12 @@ const WIDGET_ID = 'fz-horloge-autonome';
             'position:fixed',
             'height:19px',
             'padding:0 5px',
-            'border:1px solid #88602c',
-            'border-radius:3px',
-            'background:#dfc28a',
-            'color:#38240e',
-            'font:bold 10px/17px Arial,sans-serif',
-            'box-shadow:0 1px 2px rgba(0,0,0,0.35)',
+            'border:1px solid #A8945A',
+            'border-radius:8px',
+            'background:#E2D19A',
+            'color:#000',
+            'font:bold 10px/17px Verdana,Tahoma,sans-serif',
+            'box-shadow:none',
             'user-select:none',
             'z-index:2147483647'
         ].join(';');
@@ -10415,10 +10416,10 @@ const WIDGET_ID = 'fz-horloge-autonome';
             'width:15px',
             'height:15px',
             'padding:0',
-            'border:1px solid #88602c',
-            'border-radius:2px',
+            'border:1px solid #A8945A',
+            'border-radius:8px',
             'background:rgba(255,255,255,0.55)',
-            'color:#38240e',
+            'color:#000',
             'cursor:pointer'
         ].join(';');
         btnGear.appendChild(creerEngrenageSvg());
@@ -10557,7 +10558,7 @@ const WIDGET_ID = 'fz-horloge-autonome';
 lancer('ANALYSE-RC', function () {
 'use strict';
 const NOM_SCRIPT = 'Boîte à outils - Analyse (RC et Bilan TdC)';
-const VERSION_SCRIPT = '1.19.0';
+const VERSION_SCRIPT = '1.23.0';
 function lancer(nom, fonction) {
     try { fonction(); }
     catch (e) { console.error('[' + NOM_SCRIPT + '] ' + nom + ' :', e); }
@@ -10719,47 +10720,43 @@ class InterfaceGraphique {
         style.id = 'fz-style-commun';
         style.textContent = `
             :root {
-                --fz-fond: #dfc28a;
-                --fz-titre: #d6a54b;
-                --fz-carte: #d3ac65;
+                --fz-fond: #E2D19A;
+                --fz-titre: #E2D19A;
+                --fz-carte: #E2D19A;
                 --fz-succes: #69a849;
                 --fz-echec: #d77959;
                 --fz-neutre: #c9b083;
-                --fz-bordure: #88602c;
-                --fz-texte: #38240e;
-                --fz-texte-secondaire: #725d34;
-                --fz-alerte: #a32d46;
-                --fz-saisie: #eddbaf;
+                --fz-bordure: #A8945A;
+                --fz-texte: #000;
+                --fz-texte-secondaire: #3D3418;
+                --fz-alerte: #C5130F;
+                --fz-saisie: #EFE3B8;
                 --fz-gradient-fond:
-                    radial-gradient(ellipse at top, #ead4a0, transparent 80%),
-                    linear-gradient(145deg, #dfc28a, #bc9455);
+                    #E2D19A;
                 --fz-gradient-titre:
-                    linear-gradient(180deg, #f4d58b, #d6a54b 48%, #b78330);
+                    #E2D19A;
                 --fz-gradient-carte:
-                    linear-gradient(150deg, #f3dba3, #d3ac65);
+                    #E2D19A;
                 --fz-gradient-bouton:
-                    linear-gradient(180deg, #f5d99b, #c99b4e);
+                    #EFE3B8;
                 --fz-gradient-survol:
-                    linear-gradient(180deg, #ffe4ac, #dab064);
+                    #F7EFD2;
                 --fz-gradient-succes:
-                    linear-gradient(180deg, #a5d17c, #69a849 48%, #488333);
+                    #CFE0A8;
                 --fz-gradient-echec:
-                    linear-gradient(180deg, #edaa8b, #d77959 48%, #b9573d);
+                    #E3B095;
                 --fz-gradient-neutre:
-                    linear-gradient(180deg, #e5d0a6, #c9b083, #ad9366);
-                --fz-ombre-relief:
-                    inset 0 1px 2px #ffffff90,
-                    inset 0 -1px 3px #00000015,
-                    0 3px 5px #67491d50;
-                --fz-ombre-panneau: 0 8px 26px #38240e80;
-                --fz-ombre-creuse: inset 0 1px 3px #67491d55;
-                --fz-ombre-texte: 0 1px 0 #ffffff66;
-                --fz-rayon-panneau: 16px;
-                --fz-rayon-carte: 10px;
+                    #D8C58A;
+                --fz-ombre-relief: none;
+                --fz-ombre-panneau: none;
+                --fz-ombre-creuse: none;
+                --fz-ombre-texte: none;
+                --fz-rayon-panneau: 8px;
+                --fz-rayon-carte: 8px;
                 --fz-rayon-bouton: 8px;
                 --fz-espacement: 8px;
                 --fz-padding: 10px;
-                --fz-police: Arial, sans-serif;
+                --fz-police: Verdana,Tahoma,sans-serif;
                 --fz-taille-ajustement: 1px;
                 --fz-taille-11: calc(11px + var(--fz-taille-ajustement));
                 --fz-taille-12: calc(12px + var(--fz-taille-ajustement));
@@ -10777,18 +10774,18 @@ class InterfaceGraphique {
             .fz-panneau { position: fixed; top: 3vh; left: 0; right: 0; margin: 0 auto; width: 92vw; max-width: 920px; height: 92vh; max-height: 92vh; z-index: 2147483646; background: var(--fz-gradient-fond); color: var(--fz-texte); border: 2px solid var(--fz-bordure); border-radius: var(--fz-rayon-panneau); box-shadow: var(--fz-ombre-panneau); display: flex; flex-direction: column; overflow: hidden; font: var(--fz-taille-texte) var(--fz-police); text-align: left; }
             .fz-entete { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 10px 85px; }
             .fz-version { position: absolute; left: 10px; color: var(--fz-texte-secondaire); font-size: var(--fz-taille-11); }
-            .fz-titre { background: var(--fz-gradient-titre); box-shadow: var(--fz-ombre-relief); text-shadow: var(--fz-ombre-texte); border: 1px solid var(--fz-bordure); border-radius: 30px; padding: 7px 20px; min-width: 55%; font-size: var(--fz-taille-15); font-weight: 600; text-align: center; text-transform: uppercase; }
+            .fz-titre { background: var(--fz-gradient-titre); box-shadow: var(--fz-ombre-relief); text-shadow: var(--fz-ombre-texte); border: 1px solid var(--fz-bordure); border-radius: 8px; padding: 7px 20px; min-width: 55%; font-size: var(--fz-taille-15); font-weight: 600; text-align: center; text-transform: uppercase; }
             .fz-corps { flex: 1 1 auto; overflow: auto; min-height: 0; padding: var(--fz-padding); }
             .fz-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--fz-espacement); margin-bottom: 8px; }
-            .fz-panneau button.fz-bouton { background: var(--fz-gradient-bouton); box-shadow: var(--fz-ombre-relief); text-shadow: var(--fz-ombre-texte); transition: box-shadow 0.15s, transform 0.15s; color: var(--fz-texte); border: 1px solid var(--fz-bordure); border-radius: var(--fz-rayon-bouton); padding: 7px 12px; font: 600 var(--fz-taille-13) var(--fz-police); cursor: pointer; }
+            .fz-panneau button.fz-bouton { background: var(--fz-gradient-bouton); box-shadow: var(--fz-ombre-relief); text-shadow: var(--fz-ombre-texte); transition: box-shadow 0.15s, transform 0.15s; color: var(--fz-texte); border:1px solid #8a784a; border-radius: var(--fz-rayon-bouton); padding: 7px 12px; font: 600 var(--fz-taille-13) var(--fz-police); cursor: pointer; }
             .fz-panneau button.fz-bouton:hover { background: var(--fz-gradient-survol); }
             .fz-panneau button.fz-bouton:active { box-shadow: var(--fz-ombre-creuse); transform: translateY(1px); }
             .fz-fermer { position: absolute; right: 10px; }
             .fz-cartes { display: grid; grid-template-columns: repeat( auto-fit, minmax(100px, 1fr) ); gap: var(--fz-espacement); margin-bottom: 10px; }
-            .fz-carte { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; background: var(--fz-gradient-carte); border: 1px solid #b89a5e; box-shadow: var(--fz-ombre-relief); text-shadow: var(--fz-ombre-texte); border-radius: var(--fz-rayon-carte); text-align: center; }
+            .fz-carte { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; background: var(--fz-gradient-carte); border: 1px solid #A8945A; box-shadow: var(--fz-ombre-relief); text-shadow: var(--fz-ombre-texte); border-radius: var(--fz-rayon-carte); text-align: center; }
             .fz-carte strong { font-size: var(--fz-taille-16); font-weight: 600; }
-            .fz-detail { margin: 7px 0; border-radius: var(--fz-rayon-carte); overflow: hidden; box-shadow: 0 2px 4px #5b431c33; }
-            .fz-detail > summary { padding: 8px 12px;  background: var(--fz-gradient-carte); border-radius: var(--fz-rayon-carte); box-shadow: inset 0 1px 2px #ffffff80; text-shadow: var(--fz-ombre-texte); cursor: pointer; overflow-wrap: anywhere; }
+            .fz-detail { margin: 7px 0; border-radius: var(--fz-rayon-carte); overflow: hidden; box-shadow: none; }
+            .fz-detail > summary { padding: 8px 12px;  background: var(--fz-gradient-carte); border-radius: var(--fz-rayon-carte); box-shadow: none; text-shadow: var(--fz-ombre-texte); cursor: pointer; overflow-wrap: anywhere; }
             .fz-detail[open] { box-shadow: inset 0 0 0 1px var(--fz-bordure); }
             .fz-succes,
             .fz-detail.fz-succes > summary { background: var(--fz-gradient-succes); }
@@ -10808,9 +10805,14 @@ class InterfaceGraphique {
             .fz-alerte { color: var(--fz-alerte); }
             .fz-interieur { padding: 10px; background: var(--fz-fond); overflow-x: auto; }
             .fz-table-scroll { overflow-x: auto; }
-            #fz-secours-analyse { position: fixed; top: 10px; right: 10px; z-index: 2147483645; background: linear-gradient(180deg, #f5d99b, #c99b4e); color: #38240e; border: 1px solid #88602c; border-radius: 8px; padding: 6px 10px; font: 700 12px/1.2 Arial, sans-serif; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.35); }
+            #fz-secours-analyse { position: fixed; top: 10px; right: 10px; z-index: 2147483645; background: #EFE3B8; color: #000; border: 1px solid #A8945A; border-radius: 8px; padding: 6px 10px; font: 700 12px/1.2 Verdana,Tahoma,sans-serif; cursor: pointer; box-shadow: none; }
             @media (max-width: 650px) { .fz-panneau { top: 2vh; width: 96vw; height: 95vh; max-height: 95vh; } .fz-entete { padding: 10px 75px; } .fz-titre { width: 100%; padding: 7px; font-size: var(--fz-taille-13); } .fz-carte { padding: 6px 3px; font-size: var(--fz-taille-12); } .fz-carte strong { font-size: var(--fz-taille-14); } }
-        `;
+        
+.fz-entete { background:#525543 !important; color:#D3D9B8 !important; padding-top:9px; padding-bottom:9px; }
+.fz-entete .fz-titre { background:transparent !important; border:0 !important; color:#D3D9B8 !important; font-size:16px !important; font-weight:700; text-transform:none !important; }
+.fz-entete small { color:#D3D9B8 !important; }
+.fz-panneau { box-shadow:0 10px 30px rgba(0,0,0,.35) !important; }
+`;
         document.head.append(style);
     }
     static details(titre, resume, contenu, id = '', classes = '') {
@@ -11896,7 +11898,7 @@ lancer('MENU', function () {
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.19.0';
+  const VERSION = '1.23.0';
   const DATE_VERSION = '';
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
   const URL_API_COMMITS = 'https://api.github.com/repos/Chutjetedis/Darkfourmis/commits/main';
@@ -12042,53 +12044,53 @@ lancer('MENU', function () {
     .panneau {
       position: fixed; top: 4vh; left: 0; right: 0; margin: 0 auto; width: 92vw; max-width: 520px; max-height: 88vh;
       z-index: 2147483646; display: flex; flex-direction: column; overflow: hidden;
-      background: radial-gradient(ellipse at top, #ead4a0, transparent 80%), linear-gradient(145deg, #dfc28a, #bc9455);
-      color: #38240e; border: 2px solid #88602c; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.45);
-      font: 15px Arial, sans-serif; text-align: left;
+      background: #E2D19A;
+      color: #000; border: 2px solid #A8945A; border-radius: 8px; box-shadow: none;
+      font: 15px Verdana,Tahoma,sans-serif; text-align: left;
     }
     .entete { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 10px 85px; }
     .titre {
-      background: linear-gradient(180deg, #f4d58b, #d6a54b 48%, #b78330); border: 1px solid #88602c; border-radius: 30px;
+      background: #E2D19A; border: 1px solid #A8945A; border-radius: 8px;
       padding: 7px 20px; min-width: 55%; font-size: 15px; font-weight: 600; text-align: center; text-transform: uppercase;
-      box-shadow: inset 0 1px 2px #ffffff90, inset 0 -1px 3px #00000015, 0 3px 5px #67491d50;
+      box-shadow: none;
     }
     .bouton {
-      background: linear-gradient(180deg, #f5d99b, #c99b4e); color: #38240e; border: 1px solid #88602c; border-radius: 8px;
-      padding: 7px 12px; font: 600 13px Arial, sans-serif; cursor: pointer;
-      box-shadow: inset 0 1px 2px #ffffff90, inset 0 -1px 3px #00000015, 0 3px 5px #67491d50;
+      background: #EFE3B8; color: #000; border:1px solid #8a784a; border-radius: 8px;
+      padding: 7px 12px; font: 600 13px Verdana,Tahoma,sans-serif; cursor: pointer;
+      box-shadow: none;
     }
     .bouton:active { transform: translateY(1px); }
     .bouton[disabled] { opacity: .6; }
     .fermer { position: absolute; right: 10px; }
     .corps { overflow: auto; min-height: 0; padding: 10px; }
-    .bloc { padding: 10px; margin: 0 0 10px; border-radius: 10px; background: #d3ac65; border-left: 4px solid #69a849; line-height: 1.6; }
+    .bloc { padding: 10px; margin: 0 0 10px; border-radius: 8px; background: #E2D19A; border-left: 4px solid #69a849; line-height: 1.6; }
     .module {
-      display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border-radius: 10px;
-      background: linear-gradient(150deg, #f3dba3, #d3ac65); border: 1px solid #b89a5e; box-shadow: inset 0 1px 2px #ffffff90;
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border-radius: 8px;
+      background: #E2D19A; border: 1px solid #A8945A; box-shadow: none;
     }
     .icone { flex: none; width: 34px; text-align: center; font-size: 26px; line-height: 1; }
     .texte { flex: 1; min-width: 0; }
     .texte b { display: block; }
-    .texte small { color: #725d34; }
+    .texte small { color: #3D3418; }
     .interrupteur {
       -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 46px; height: 26px; margin: 0;
-      border-radius: 13px; border: 1px solid #88602c; cursor: pointer;
-      background: linear-gradient(180deg, #e5d0a6, #c9b083, #ad9366);
+      border-radius: 8px; border: 1px solid #A8945A; cursor: pointer;
+      background: #D8C58A;
     }
     .interrupteur::after {
       content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
-      background: #fff4d9; border: 1px solid #88602c; transition: left .15s;
+      background: #EFE3B8; border: 1px solid #A8945A; transition: left .15s;
     }
-    .interrupteur:checked { background: linear-gradient(180deg, #a5d17c, #69a849 48%, #488333); }
+    .interrupteur:checked { background: #CFE0A8; }
     .interrupteur:checked::after { left: 22px; }
     .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0 2px; }
-    .statut, .note { color: #725d34; font-size: 13px; }
+    .statut, .note { color: #3D3418; font-size: 13px; }
     .note { margin: 8px 0; }
-    .alerte { color: #a32d46; }
+    .alerte { color: #C5130F; }
     .bloc { padding: 6px 10px; font-size: 13px; line-height: 1.4; }
     .bloc .actions { margin: 4px 0 0; }
     .bloc .bouton { padding: 4px 10px; font-size: 12px; }
-    .groupe { grid-column: 1 / -1; margin: 6px 0 0; font-size: 13px; border-bottom: 1px solid #88602c; }
+    .groupe { grid-column: 1 / -1; margin: 6px 0 0; font-size: 13px; border-bottom: 1px solid #A8945A; }
     #liste { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
     .module { padding: 5px 6px; margin: 0; gap: 5px; }
     .texte small { display: block; font-size: 12px; line-height: 1.25; }
@@ -12107,22 +12109,27 @@ lancer('MENU', function () {
     .statut:empty { display: none; }
     .texte small { display: none; }
     .texte { font-size: 15px; }
-    .module.ouvert { background: #fff4d9; border: 2px solid #38240e; }
-    .module.ouvert small { display: block; margin-top: 3px; font-size: 13px; color: #38240e; }
-    .module.ouvert .info { color: #fff4d9; background: #38240e; border-radius: 6px; }
+    .module.ouvert { background: #EFE3B8; border: 2px solid #000; }
+    .module.ouvert small { display: block; margin-top: 3px; font-size: 13px; color: #000; }
+    .module.ouvert .info { color: #EFE3B8; background: #000; border-radius: 8px; }
     .icone { width: 24px; font-size: 19px; }
     .module { padding: 8px; }
     #liste { gap: 5px; }
     .groupe { margin: 6px 0 0; font-size: 14px; }
     .note { margin: 6px 0; font-size: 13px; }
-    .info { flex: none; padding: 2px 4px; border: 0; background: none; color: #725d34; font-size: 19px; line-height: 1; cursor: pointer; }
+    .info { flex: none; padding: 2px 4px; border: 0; background: none; color: #3D3418; font-size: 19px; line-height: 1; cursor: pointer; }
     .actions { margin: 4px 0 0; }
     .actions .bouton { padding: 6px 12px; font-size: 13px; }
-  `;
+  
+.entete { background:#525543 !important; color:#D3D9B8 !important; padding-top:9px; padding-bottom:9px; }
+.entete .titre { background:transparent !important; border:0 !important; color:#D3D9B8 !important; font-size:16px !important; font-weight:700; text-transform:none !important; }
+.entete small { color:#D3D9B8 !important; }
+.fz-panneau { box-shadow:0 10px 30px rgba(0,0,0,.35) !important; }
+`;
   const HTML = `
     <div class="fond" id="fond"></div>
     <section class="panneau">
-      <div class="entete"><small style="position:absolute;left:10px;max-width:70px;font-size:10px;line-height:1.2;font-style:italic;color:#725d34">by Darkfourmis</small><strong class="titre">Boîte à outils</strong><button type="button" class="bouton fermer" id="fermer">Fermer</button></div>
+      <div class="entete"><small style="position:absolute;left:10px;max-width:70px;font-size:10px;line-height:1.2;font-style:italic;color:#3D3418">by Darkfourmis</small><strong class="titre">Boîte à outils</strong><button type="button" class="bouton fermer" id="fermer">Fermer</button></div>
       <div class="corps">
         <div class="bloc">
           <div>Version <b id="vc"></b> <small class="statut" id="dc"></small> · GitHub <b id="vd">?</b> <small class="statut" id="dd"></small></div>
@@ -12281,7 +12288,7 @@ lancer('MENU', function () {
     const retour = document.createElement('button');
     retour.type = 'button';
     retour.textContent = '✕ Fermer l’aide';
-    retour.style.cssText = 'flex:none;margin:8px 12px;padding:14px;font:bold 17px Arial,sans-serif;background:#b3261e;color:#fff;border:2px solid #fff;border-radius:12px;box-shadow:0 3px 8px rgba(0,0,0,.4);cursor:pointer';
+    retour.style.cssText = 'flex:none;margin:8px 12px;padding:14px;font:bold 17px Verdana,Tahoma,sans-serif;background:#b3261e;color:#fff;border:2px solid #fff;border-radius:8px;box-shadow:none;cursor:pointer';
     retour.onclick = () => boite.remove();
     const cadre = document.createElement('iframe');
     cadre.style.cssText = 'flex:1;width:100%;border:0';
