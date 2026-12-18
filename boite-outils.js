@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.23.0
+// @version      1.24.0
 // @author       Darkfourmis
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions, arrivées, chasse, armée, tableau de bord et horloge réglable pilotés depuis le menu Outils.
 // @match        *://*.fourmizzz.fr/*
@@ -88,6 +88,366 @@ function lancer(nom, fonction) {
     }
     try { fonction(); }
     catch (e) { console.error("[Fourmizzz - Boîte à outils] module " + nom + " :", e); }
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   THÈME COMMUN DES FENÊTRES FLOTTANTES (style « Outils » v1.19 + responsive)
+   Utilisé uniquement par les fenêtres et panneaux flottants par-dessus le jeu.
+   ════════════════════════════════════════════════════════════════════════════ */
+function fzCssFenetres(options = {}) {
+    const shadow = Boolean(options && options.shadow);
+    const scope = shadow ? ':host' : ':root';
+    const hostExtra = shadow ? `
+        :host { all: initial; }
+        :host([hidden]) { display: none !important; }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+    ` : '';
+    return `
+        ${hostExtra}
+        ${scope} {
+            --fz-fond: #dfc28a;
+            --fz-titre: #d6a54b;
+            --fz-carte: #d3ac65;
+            --fz-succes: #69a849;
+            --fz-echec: #d77959;
+            --fz-neutre: #c9b083;
+            --fz-bordure: #88602c;
+            --fz-bordure-carte: #b89a5e;
+            --fz-texte: #38240e;
+            --fz-texte-secondaire: #725d34;
+            --fz-alerte: #a32d46;
+            --fz-saisie: #eddbaf;
+            --fz-saisie-claire: #fff8e7;
+            --fz-gradient-fond:
+                radial-gradient(ellipse at top, #ead4a0, transparent 80%),
+                linear-gradient(145deg, #dfc28a, #bc9455);
+            --fz-gradient-titre:
+                linear-gradient(180deg, #f4d58b, #d6a54b 48%, #b78330);
+            --fz-gradient-carte:
+                linear-gradient(150deg, #f3dba3, #d3ac65);
+            --fz-gradient-bouton:
+                linear-gradient(180deg, #f5d99b, #c99b4e);
+            --fz-gradient-survol:
+                linear-gradient(180deg, #ffe4ac, #dab064);
+            --fz-gradient-succes:
+                linear-gradient(180deg, #a5d17c, #69a849 48%, #488333);
+            --fz-gradient-echec:
+                linear-gradient(180deg, #edaa8b, #d77959 48%, #b9573d);
+            --fz-gradient-neutre:
+                linear-gradient(180deg, #e5d0a6, #c9b083, #ad9366);
+            --fz-ombre-relief:
+                inset 0 1px 2px #ffffff90,
+                inset 0 -1px 3px #00000015,
+                0 3px 5px #67491d50;
+            --fz-ombre-panneau: 0 8px 26px rgba(0, 0, 0, .45);
+            --fz-ombre-creuse: inset 0 1px 3px #67491d55;
+            --fz-ombre-texte: 0 1px 0 #ffffff66;
+            --fz-rayon-panneau: 16px;
+            --fz-rayon-carte: 10px;
+            --fz-rayon-bouton: 8px;
+            --fz-espacement: 8px;
+            --fz-padding: 10px;
+            --fz-police: Arial, sans-serif;
+            --fz-taille-ajustement: 1px;
+            --fz-taille-11: calc(11px + var(--fz-taille-ajustement));
+            --fz-taille-12: calc(12px + var(--fz-taille-ajustement));
+            --fz-taille-13: calc(13px + var(--fz-taille-ajustement));
+            --fz-taille-14: calc(14px + var(--fz-taille-ajustement));
+            --fz-taille-15: calc(15px + var(--fz-taille-ajustement));
+            --fz-taille-16: calc(16px + var(--fz-taille-ajustement));
+            --fz-taille-18: calc(18px + var(--fz-taille-ajustement));
+            --fz-taille-texte: var(--fz-taille-14);
+        }
+        .fz-fond {
+            position: fixed;
+            inset: 0;
+            z-index: 2147483645;
+            background: rgba(0, 0, 0, .38);
+        }
+        .fz-fond[hidden] { display: none !important; }
+        .fz-panneau,
+        .fz-panneau * { box-sizing: border-box; }
+        .fz-panneau[hidden],
+        .fz-panneau [hidden] { display: none !important; }
+        .fz-panneau {
+            position: fixed;
+            top: 3vh;
+            left: 0;
+            right: 0;
+            margin: 0 auto;
+            width: 92vw;
+            max-width: 920px;
+            height: 92vh;
+            max-height: 92vh;
+            max-height: 92dvh;
+            z-index: 2147483646;
+            background: var(--fz-gradient-fond);
+            color: var(--fz-texte);
+            border: 2px solid var(--fz-bordure);
+            border-radius: var(--fz-rayon-panneau);
+            box-shadow: var(--fz-ombre-panneau);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            font: var(--fz-taille-texte) var(--fz-police);
+            text-align: left;
+        }
+        .fz-panneau.fz-panneau-auto {
+            height: auto;
+            max-height: 88vh;
+            max-height: 88dvh;
+        }
+        .fz-entete {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            padding: 10px 88px;
+            min-height: 48px;
+        }
+        .fz-version {
+            position: absolute;
+            left: 10px;
+            color: var(--fz-texte-secondaire);
+            font-size: var(--fz-taille-11);
+        }
+        .fz-titre {
+            background: var(--fz-gradient-titre);
+            color: var(--fz-texte);
+            box-shadow: var(--fz-ombre-relief);
+            text-shadow: var(--fz-ombre-texte);
+            border: 1px solid var(--fz-bordure);
+            border-radius: 30px;
+            padding: 7px 20px;
+            min-width: 55%;
+            max-width: 100%;
+            font-size: var(--fz-taille-15);
+            font-weight: 600;
+            text-align: center;
+            text-transform: uppercase;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            line-height: 1.2;
+        }
+        .fz-corps {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            overflow-x: hidden;
+            overscroll-behavior: contain;
+            min-height: 0;
+            padding: var(--fz-padding);
+        }
+        .fz-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: var(--fz-espacement);
+            margin-bottom: 8px;
+        }
+        .fz-panneau button.fz-bouton,
+        .fz-bouton {
+            background: var(--fz-gradient-bouton);
+            box-shadow: var(--fz-ombre-relief);
+            text-shadow: var(--fz-ombre-texte);
+            transition: box-shadow 0.15s, transform 0.15s, background 0.15s;
+            color: var(--fz-texte);
+            border: 1px solid var(--fz-bordure);
+            border-radius: var(--fz-rayon-bouton);
+            padding: 7px 12px;
+            min-height: 32px;
+            font: 600 var(--fz-taille-13) var(--fz-police);
+            cursor: pointer;
+            line-height: 1.2;
+        }
+        .fz-panneau button.fz-bouton:hover,
+        .fz-bouton:hover { background: var(--fz-gradient-survol); }
+        .fz-panneau button.fz-bouton:active,
+        .fz-bouton:active { box-shadow: var(--fz-ombre-creuse); transform: translateY(1px); }
+        .fz-panneau button.fz-bouton[disabled],
+        .fz-bouton[disabled] { opacity: .6; cursor: default; }
+        .fz-panneau button.fz-bouton.actif,
+        .fz-bouton.actif,
+        .fz-panneau button.fz-bouton.fz-bouton-primaire,
+        .fz-bouton.fz-bouton-primaire {
+            background: var(--fz-gradient-succes);
+            color: #16220b;
+            box-shadow: var(--fz-ombre-creuse);
+        }
+        .fz-fermer { position: absolute; right: 10px; }
+        .fz-bloc {
+            padding: 8px 10px;
+            margin: 0 0 10px;
+            border-radius: var(--fz-rayon-carte);
+            background: var(--fz-carte);
+            border-left: 4px solid var(--fz-succes);
+            line-height: 1.5;
+        }
+        .fz-cartes {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: var(--fz-espacement);
+            margin-bottom: 10px;
+        }
+        .fz-carte {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 8px;
+            min-width: 0;
+            background: var(--fz-gradient-carte);
+            border: 1px solid var(--fz-bordure-carte);
+            box-shadow: var(--fz-ombre-relief);
+            text-shadow: var(--fz-ombre-texte);
+            border-radius: var(--fz-rayon-carte);
+            text-align: center;
+        }
+        .fz-carte strong { font-size: var(--fz-taille-16); font-weight: 600; overflow-wrap: anywhere; max-width: 100%; }
+        .fz-detail {
+            margin: 7px 0;
+            border-radius: var(--fz-rayon-carte);
+            overflow: hidden;
+            box-shadow: 0 2px 4px #5b431c33;
+        }
+        .fz-detail > summary {
+            padding: 8px 12px;
+            background: var(--fz-gradient-carte);
+            border-radius: var(--fz-rayon-carte);
+            box-shadow: inset 0 1px 2px #ffffff80;
+            text-shadow: var(--fz-ombre-texte);
+            cursor: pointer;
+            overflow-wrap: anywhere;
+        }
+        .fz-detail[open] { box-shadow: inset 0 0 0 1px var(--fz-bordure); }
+        .fz-succes,
+        .fz-detail.fz-succes > summary { background: var(--fz-gradient-succes); color: #16220b; }
+        .fz-echec,
+        .fz-detail.fz-echec > summary { background: var(--fz-gradient-echec); color: #2b0d06; }
+        .fz-neutre,
+        .fz-detail.fz-neutre > summary { background: var(--fz-gradient-neutre); }
+        .fz-panneau textarea.fz-saisie,
+        .fz-saisie {
+            width: 100%;
+            min-height: 130px;
+            resize: vertical;
+            background: var(--fz-saisie);
+            color: var(--fz-texte);
+            border: 1px solid var(--fz-bordure);
+            border-radius: var(--fz-rayon-carte);
+            padding: 10px;
+            font: var(--fz-taille-13) Consolas, monospace;
+            box-shadow: var(--fz-ombre-creuse);
+        }
+        .fz-panneau input[type="text"],
+        .fz-panneau input[type="number"],
+        .fz-panneau input:not([type]),
+        .fz-panneau select,
+        .fz-champ,
+        .fz-select {
+            background: var(--fz-saisie);
+            color: var(--fz-texte);
+            border: 1px solid var(--fz-bordure);
+            border-radius: var(--fz-rayon-bouton);
+            padding: 6px 9px;
+            font: inherit;
+            box-shadow: var(--fz-ombre-creuse);
+            max-width: 100%;
+        }
+        .fz-panneau table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: var(--fz-taille-12); }
+        .fz-panneau th,
+        .fz-panneau td { border-bottom: 1px solid var(--fz-bordure); padding: 6px; text-align: right; white-space: nowrap; }
+        .fz-panneau th:first-child,
+        .fz-panneau td:first-child { text-align: left; }
+        .fz-panneau small,
+        .fz-note { color: var(--fz-texte-secondaire); }
+        .fz-note { margin: 8px 0; }
+        .fz-alerte { color: var(--fz-alerte); font-weight: 600; }
+        .fz-interieur { padding: 10px; background: rgba(255, 244, 217, .35); overflow-x: auto; }
+        .fz-table-scroll { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .fz-popover {
+            background: var(--fz-gradient-fond);
+            color: var(--fz-texte);
+            border: 2px solid var(--fz-bordure);
+            border-radius: 12px;
+            box-shadow: var(--fz-ombre-panneau);
+            font: 12px/1.35 var(--fz-police);
+            box-sizing: border-box;
+        }
+        .fz-popover-titre {
+            background: var(--fz-gradient-titre);
+            color: var(--fz-texte);
+            border: 1px solid var(--fz-bordure);
+            border-radius: 20px;
+            padding: 3px 10px;
+            margin-bottom: 6px;
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            box-shadow: var(--fz-ombre-relief);
+            text-shadow: var(--fz-ombre-texte);
+        }
+        @media (max-width: 650px) {
+            .fz-panneau {
+                top: 6px;
+                width: calc(100vw - 12px);
+                max-width: calc(100vw - 12px);
+                height: calc(100vh - 12px);
+                height: calc(100dvh - 12px);
+                max-height: calc(100vh - 12px);
+                max-height: calc(100dvh - 12px);
+                border-radius: 14px;
+            }
+            .fz-panneau.fz-panneau-auto {
+                height: auto;
+                max-height: calc(100vh - 14px);
+                max-height: calc(100dvh - 14px);
+            }
+            .fz-entete {
+                padding: 8px 10px;
+                gap: 8px;
+                justify-content: space-between;
+                min-height: 44px;
+            }
+            .fz-titre {
+                position: static;
+                flex: 1 1 auto;
+                min-width: 0;
+                width: auto;
+                padding: 6px 10px;
+                font-size: var(--fz-taille-13);
+            }
+            .fz-fermer {
+                position: static;
+                flex: none;
+            }
+            .fz-version { display: none; }
+            .fz-corps { padding: 8px; }
+            .fz-panneau button.fz-bouton,
+            .fz-bouton {
+                min-height: 36px;
+                padding: 7px 11px;
+                font-size: var(--fz-taille-13);
+            }
+            .fz-carte { padding: 6px 4px; font-size: var(--fz-taille-12); }
+            .fz-carte strong { font-size: var(--fz-taille-14); }
+        }
+    `;
+}
+function fzInjecterThemeFenetres() {
+    if (document.getElementById('fz-theme-fenetres-commun')) return;
+    const style = document.createElement('style');
+    style.id = 'fz-theme-fenetres-commun';
+    style.textContent = fzCssFenetres({ shadow: false });
+    (document.head || document.documentElement).appendChild(style);
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -995,189 +1355,26 @@ const host = document.createElement('div');
 document.body.append(host);
 const root = host.attachShadow({mode: 'open'});
 root.innerHTML = `<style>
-                :host {
-                    --fz-fond: #E2D19A;
-                    --fz-titre: #E2D19A;
-                    --fz-carte: #E2D19A;
-                    --fz-succes: #69a849;
-                    --fz-echec: #d77959;
-                    --fz-neutre: #c9b083;
-                    --fz-bordure: #A8945A;
-                    --fz-texte: #000;
-                    --fz-texte-secondaire: #3D3418;
-                    --fz-alerte: #C5130F;                    
-                    --fz-saisie: #EFE3B8;
-                    --fz-gradient-fond:
-                        #E2D19A;
-                    --fz-gradient-titre:
-                        #E2D19A;
-                    --fz-gradient-carte:
-                        #E2D19A;
-                    --fz-gradient-bouton:
-                        #EFE3B8;
-                    --fz-gradient-survol:
-                        #F7EFD2;
-                    --fz-gradient-succes:
-                        #CFE0A8;
-                    --fz-gradient-echec:
-                        #E3B095;
-                    --fz-gradient-neutre:
-                        #D8C58A;
-                    --fz-ombre-relief: none;                        
-                    --fz-rayon-panneau: 8px;
-                    --fz-rayon-carte: 8px;
-                    --fz-rayon-bouton: 8px;
-                    --fz-espacement: 8px;
-                    --fz-padding: 10px;
-                    --fz-police: Verdana,Tahoma,sans-serif;
-                    --fz-taille-ajustement: 1px;
-                    --fz-taille-11: calc(11px + var(--fz-taille-ajustement));
-                    --fz-taille-12: calc(12px + var(--fz-taille-ajustement));
-                    --fz-taille-13: calc(13px + var(--fz-taille-ajustement));
-                    --fz-taille-14: calc(14px + var(--fz-taille-ajustement));
-                    --fz-taille-15: calc(15px + var(--fz-taille-ajustement));
-                    --fz-taille-16: calc(16px + var(--fz-taille-ajustement));
-                    --fz-taille-18: calc(18px + var(--fz-taille-ajustement));
-                    --fz-taille-texte: var(--fz-taille-14);                    
-                }
-                .fz-panneau,
-                .fz-panneau * { box-sizing: border-box; }
-                .fz-panneau[hidden],
-                .fz-panneau [hidden] { display: none !important; }
-                .fz-panneau {
-                    position: fixed;
-                    top: 4vh;
-                    left: 0;
-                    right: 0;
-                    margin: 0 auto;
-                    width: 92vw;
-                    max-width: 900px;
-                    max-height: 85vh;
-                    z-index: 2147483646;
-                    background: var(--fz-gradient-fond);
-                    color: var(--fz-texte);
-                    border: 2px solid var(--fz-bordure);
-                    border-radius: var(--fz-rayon-panneau);
-                    box-shadow: var(--fz-ombre-panneau);
-                    display: flex;
-                    flex-direction: column;
-                    overflow: hidden;
-                    font: var(--fz-taille-texte) var(--fz-police);
-                    text-align: left;
-                }
-                .fz-entete {
-                    position: relative;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    flex-shrink: 0;
-                    padding: 10px 85px;
-                }
-                .fz-titre {
-                    background: var(--fz-gradient-titre);
-                    box-shadow: var(--fz-ombre-relief);
-                    text-shadow: var(--fz-ombre-texte);                    
-                    border: 1px solid var(--fz-bordure);
-                    border-radius: 8px;
-                    padding: 7px 20px;
-                    min-width: 55%;
-                    font-size: var(--fz-taille-15);
-                    font-weight: 600;
-                    text-align: center;
-                    text-transform: uppercase;
-                }
-                .fz-corps { overflow: auto; min-height: 0; padding: var(--fz-padding); }
-                .fz-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--fz-espacement); margin-bottom: 8px; }
-                .fz-panneau button.fz-bouton {
-                    background: var(--fz-gradient-bouton);
-                    box-shadow: var(--fz-ombre-relief);
-                    text-shadow: var(--fz-ombre-texte);
-                    transition: box-shadow 0.15s, transform 0.15s;                    
-                    color: var(--fz-texte);
-                    border:1px solid #8a784a;
-                    border-radius: var(--fz-rayon-bouton);
-                    padding: 7px 12px;
-                    font: 600 var(--fz-taille-13) var(--fz-police);
-                    cursor: pointer;
-                }
-                .fz-panneau button.fz-bouton:hover { background: var(--fz-gradient-survol); }
-                .fz-panneau button.fz-bouton:active { box-shadow: var(--fz-ombre-creuse); transform: translateY(1px); }
-                .fz-fermer { position: absolute; right: 10px; }
-                .fz-cartes {
-                    display: grid;
-                    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-                    gap: var(--fz-espacement);
-                    margin-bottom: 10px;
-                }
-                .fz-carte {
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 4px;
-                    padding: 8px;
-                    background: var(--fz-gradient-carte);
-                    border: 1px solid #A8945A;
-                    box-shadow: var(--fz-ombre-relief);
-                    text-shadow: var(--fz-ombre-texte);                    
-                    border-radius: var(--fz-rayon-carte);
-                    text-align: center;
-                }
-                .fz-carte strong { font-size: var(--fz-taille-16); font-weight: 600; }
-                .fz-detail { margin: 7px 0; border-radius: var(--fz-rayon-carte); overflow: hidden; box-shadow: none; }
-                .fz-detail > summary { padding: 8px 12px;  background: var(--fz-gradient-carte); border-radius: var(--fz-rayon-carte); box-shadow: none; text-shadow: var(--fz-ombre-texte); cursor: pointer; overflow-wrap: anywhere; }
-                .fz-detail[open] { box-shadow: inset 0 0 0 1px var(--fz-bordure); }
-                .fz-succes,
-                .fz-detail.fz-succes > summary { background: var(--fz-gradient-succes); }
-                .fz-echec,
-                .fz-detail.fz-echec > summary { background: var(--fz-gradient-echec); }
-                .fz-neutre,
-                .fz-detail.fz-neutre > summary { background: var(--fz-gradient-neutre); }
-                .fz-panneau textarea.fz-saisie {
-                    width: 100%;
-                    min-height: 125px;
-                    resize: vertical;
-                    background: var(--fz-saisie);
-                    color: var(--fz-texte);
-                    border: 1px solid var(--fz-bordure);
-                    border-radius: var(--fz-rayon-carte);
-                    padding: 10px;
-                    font: var(--fz-taille-13) Consolas, monospace;
-                    box-shadow: var(--fz-ombre-creuse);
-                }
-                .fz-panneau table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: var(--fz-taille-12); }
-                .fz-panneau th,
-                .fz-panneau td { border-bottom: 1px solid var(--fz-bordure); padding: 6px; text-align: right; white-space: nowrap; }
-                .fz-panneau th:first-child,
-                .fz-panneau td:first-child { text-align: left; }
-                .fz-panneau small,
-                .fz-note { color: var(--fz-texte-secondaire); }
-                .fz-note { margin: 8px 0; }
-                .fz-alerte { color: var(--fz-alerte); }
-                @media (max-width: 650px) { .fz-panneau { top: 2vh; width: 96vw; max-height: 90vh; }
-                    .fz-entete { padding: 10px 75px 10px 8px; }
-                    .fz-titre { width: 100%; padding: 7px; font-size: var(--fz-taille-13); }
-                    .fz-carte { padding: 6px 3px; font-size: var(--fz-taille-12); }
-                    .fz-carte strong { font-size: var(--fz-taille-14); }
-                }
+${fzCssFenetres({ shadow: true })}
 .app{display:none;text-align:left}
 .cartes3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .cartes3 .fz-carte:last-child:nth-child(3n+1){grid-column:1/-1}
 .cartes3 strong{overflow-wrap:anywhere;max-width:100%}
-.interieur{padding:10px;background:var(--fz-fond);overflow-x:auto}
+.interieur{padding:10px;background:rgba(255,244,217,.35);overflow-x:auto}
 .bloc{padding:var(--fz-padding);border-radius:var(--fz-rayon-carte);background:var(--fz-carte);border-left:4px solid var(--fz-succes);margin:10px 0}
-.wrap{overflow-x:auto}
-#tdp{width:5em;background:var(--fz-saisie);color:var(--fz-texte);border:1px solid var(--fz-bordure);border-radius:var(--fz-rayon-bouton);padding:5px 8px;font:inherit}
+.wrap{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+#tdp{width:5.5em;background:var(--fz-saisie);color:var(--fz-texte);border:1px solid var(--fz-bordure);border-radius:var(--fz-rayon-bouton);padding:5px 8px;font:inherit;box-shadow:var(--fz-ombre-creuse)}
 .center{text-align:center}
-.pos,.neg{display:inline-block;padding:1px 6px;border-radius:8px;background:#EFE3B8;font-weight:700}
+.pos,.neg{display:inline-block;padding:1px 6px;border-radius:6px;background:#fff4d9;font-weight:700}
 .pos{color:#1e5c12}.neg{color:#9c0f20}
-
-.fz-entete { background:#525543 !important; color:#D3D9B8 !important; padding-top:9px; padding-bottom:9px; }
-.fz-entete .fz-titre { background:transparent !important; border:0 !important; color:#D3D9B8 !important; font-size:16px !important; font-weight:700; text-transform:none !important; }
-.fz-entete small { color:#D3D9B8 !important; }
-.fz-panneau { box-shadow:0 10px 30px rgba(0,0,0,.35) !important; }
+@media (max-width: 480px) {
+  .cartes3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cartes3 .fz-carte:last-child:nth-child(3n+1){grid-column:auto}
+  .cartes3 .fz-carte:last-child:nth-child(2n+1){grid-column:1/-1}
+}
 </style>
-<section class="app fz-panneau">
+<div class="fz-fond" id="fz-chasse-fond" style="display:none"></div>
+<section class="app fz-panneau fz-panneau-auto">
 <div class="fz-entete"><strong class="fz-titre">Analyse de chasse</strong><button type="button" id="close" class="fz-bouton fz-fermer">Fermer</button></div>
 <div class="fz-corps">
 <div class="center"><p><label>Niveau TdP (Ponte + Couveuse + Solarium ; 0 = HB) <input id="tdp" type="number" min="0" value="0"></label></p>
@@ -1264,11 +1461,18 @@ function readTdp() {
 $('levels').onclick = readTdp;
 let loaded = false;
 const panel = root.querySelector('.app');
+const chasseFond = $('fz-chasse-fond');
 function openPanel() {
+  chasseFond.style.display = 'block';
   panel.style.display = 'flex';
   if (!loaded) { loaded = true; readTdp(); }
 }
-$('close').onclick = () => { panel.style.display = 'none'; };
+function closePanel() {
+  panel.style.display = 'none';
+  chasseFond.style.display = 'none';
+}
+$('close').onclick = closePanel;
+chasseFond.onclick = closePanel;
 
 function boxOf(row) {
   for (let el = row.nextElementSibling; el && !el.querySelector('.td_objet'); el = el.nextElementSibling) {
@@ -2612,6 +2816,7 @@ lancer('EXPORT-ARMEE', function () {
       const premiereCellule = table.querySelector('tr td[colspan]') || table.querySelector('tr td');
       if (!premiereCellule) return;
 
+      fzInjecterThemeFenetres();
       premiereCellule.style.position = 'relative';
 
       const racine = document.createElement('div');
@@ -2621,18 +2826,57 @@ lancer('EXPORT-ARMEE', function () {
       ouvrir.type = 'button';
       ouvrir.textContent = 'Exporter armée';
 
-      const panneau = document.createElement('div');
-      panneau.style.cssText =
-        'display:none;position:absolute;right:0;top:100%;margin-top:2px;font:11px Verdana,Tahoma,sans-serif;color:#222;background:#fff;border:1px solid #888;padding:8px;width:340px;max-width:90vw;box-shadow:none;text-align:left;font-weight:normal;';
+      const fond = document.createElement('div');
+      fond.className = 'fz-fond';
+      fond.hidden = true;
+
+      const panneau = document.createElement('section');
+      panneau.id = 'bao_exportArmee_panneau';
+      panneau.className = 'fz-panneau fz-panneau-auto';
+      panneau.hidden = true;
+      panneau.style.maxWidth = '520px';
+
+      const entete = document.createElement('div');
+      entete.className = 'fz-entete';
+
+      const titre = document.createElement('strong');
+      titre.className = 'fz-titre';
+      titre.textContent = 'Exporter armée';
+
+      const btnFermer = document.createElement('button');
+      btnFermer.type = 'button';
+      btnFermer.className = 'fz-bouton fz-fermer';
+      btnFermer.textContent = 'Fermer';
+
+      entete.append(titre, btnFermer);
+
+      const corps = document.createElement('div');
+      corps.className = 'fz-corps';
 
       const zone = document.createElement('textarea');
       zone.readOnly = true;
-      zone.style.cssText = 'width:100%;height:220px;box-sizing:border-box;font:11px monospace;';
+      zone.className = 'fz-saisie';
+      zone.style.minHeight = '230px';
+
+      const actions = document.createElement('div');
+      actions.className = 'fz-actions';
+      actions.style.marginTop = '10px';
+      actions.style.marginBottom = '0';
 
       const btnCopier = document.createElement('button');
       btnCopier.type = 'button';
+      btnCopier.className = 'fz-bouton fz-bouton-primaire';
       btnCopier.textContent = 'Copier';
-      btnCopier.style.cssText = 'margin-top:6px;padding:4px 10px;cursor:pointer;';
+
+      actions.appendChild(btnCopier);
+      corps.append(zone, actions);
+      panneau.append(entete, corps);
+      document.body.append(fond, panneau);
+
+      const fermer = () => {
+        fond.hidden = true;
+        panneau.hidden = true;
+      };
 
       const maj = async () => {
         const data = await extraire();
@@ -2644,22 +2888,22 @@ lancer('EXPORT-ARMEE', function () {
       };
 
       btnCopier.addEventListener('click', () => {
-        copier(zone.value, () => {
-          panneau.style.display = 'none';
-        });
+        copier(zone.value, fermer);
       });
+      btnFermer.addEventListener('click', fermer);
+      fond.addEventListener('click', fermer);
 
       ouvrir.addEventListener('click', () => {
-        const visible = panneau.style.display !== 'none';
-        panneau.style.display = visible ? 'none' : 'block';
-        if (!visible) {
+        const etaitFerme = panneau.hidden;
+        fond.hidden = !etaitFerme;
+        panneau.hidden = !etaitFerme;
+        if (etaitFerme) {
           zone.value = 'Calcul en cours...';
           maj();
         }
       });
 
-      panneau.append(zone, btnCopier);
-      racine.append(ouvrir, panneau);
+      racine.append(ouvrir);
       premiereCellule.appendChild(racine);
     }
 
@@ -2693,12 +2937,24 @@ lancer('TRACEUR', function () {
   const toDate = (v) => new Date(Date.UTC(+v.slice(0, 4), v.slice(4, 6) - 1, +v.slice(6, 8), +v.slice(8, 10), +v.slice(10, 12)));
   const fmt = (n) => (n > 0 ? '+' : '') + n.toLocaleString('fr-FR');
 
-  const panneau = el('div', 'display:none;position:fixed;left:0;right:0;margin:0 auto;width:92vw;max-width:680px;box-sizing:border-box;bottom:8px;overflow:auto;z-index:99999;background:#EFE3B8;color:#222;border:2px solid #A8945A;border-radius:8px;padding:8px;font:13px Verdana,Tahoma,sans-serif');
+  fzInjecterThemeFenetres();
+  const fond = el('div');
+  fond.className = 'fz-fond';
+  fond.style.display = 'none';
+  document.body.append(fond);
+
+  const panneau = el('div');
+  panneau.id = 'fzTraceur';
+  panneau.className = 'fz-panneau';
+  panneau.style.display = 'none';
+  const corps = el('div');
+  corps.className = 'fz-corps';
   const choix = el('select');
   [[1, '1 heure'], [6, '6 heures'], [24, '24 heures'], [72, '3 jours'], [168, '7 jours']]
     .forEach(([h, t]) => choix.add(new Option('Depuis ' + t, h)));
   const resultat = el('div');
-  panneau.append(choix, resultat);
+  corps.append(choix, resultat);
+  panneau.append(corps);
   document.body.append(panneau);
 
   const filtreAlli = el('select');
@@ -2721,7 +2977,7 @@ lancer('TRACEUR', function () {
   const alli = { mouv: lire('mouv', 'guerre'), statut: lire('statut', 'tous') };
   filtreAlli.value = alli.mouv;
   const selAlli = el('select');
-  const saisie = el('input', 'width:100%;height:42px;font-size:16px;box-sizing:border-box;margin:0 0 8px');
+  const saisie = el('input', 'width:100%;min-height:40px;font-size:15px;box-sizing:border-box;margin:0 0 8px');
   saisie.placeholder = 'Écris le tag de l’alliance…';
   const selDe = el('select'), selA = el('select');
   recherche.before(saisie, selAlli, selDe, selA);
@@ -2742,7 +2998,9 @@ lancer('TRACEUR', function () {
     tagsConnus.filter((t) => t.toLowerCase().includes(q))
       .sort((a, b) => debut(a) - debut(b)).slice(0, 8)
       .forEach((t) => {
-        const b = el('button', 'padding:10px 14px;font-size:16px;border:1px solid #A8945A;border-radius:8px;background:#E2D19A;color:#222', t);
+        const b = el('button', 'padding:8px 12px;font-size:14px', t);
+        b.type = 'button';
+        b.className = 'fz-bouton';
         b.onclick = () => {
           selAlli.value = t;
           garder('alliance', t);
@@ -2757,9 +3015,10 @@ lancer('TRACEUR', function () {
   }
   saisie.oninput = proposer;
   selDe.onchange = selA.onchange = () => rafraichir();
-  const barre = el('div', 'display:flex;gap:6px;margin-bottom:22px;clear:both');
+  const barre = el('div', 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px');
   const onglets = [['mouv', 'Mouvements'], ['statut', 'Vacances / bannis'], ['alliance', 'Alliance']].map(([id, titre]) => {
     const b = el('button', '', titre);
+    b.type = 'button';
     b.onclick = () => {
       if (id === onglet) return;
       onglet = id;
@@ -2770,11 +3029,14 @@ lancer('TRACEUR', function () {
     barre.append(b);
     return { id, b };
   });
-  choix.before(barre);
+  const filtresBox = el('div');
+  filtresBox.className = 'fz-traceur-filtres';
+  choix.before(barre, filtresBox);
+  filtresBox.append(choix, filtreAlli, filtreType, filtreStatut, filtreHeure, selAlli, selDe, selA);
   function majOnglet() {
     onglets.forEach((o) => {
-      o.b.style.cssText = 'flex:1;padding:9px 4px';
-      o.b.className = o.id === onglet ? 'actif' : '';
+      o.b.style.cssText = 'flex:1 1 110px;padding:8px 6px';
+      o.b.className = 'fz-bouton' + (o.id === onglet ? ' actif' : '');
     });
     const statut = onglet === 'statut';
     const nouveaux = statut && filtreStatut.value === 'nouveaux';
@@ -2787,12 +3049,10 @@ lancer('TRACEUR', function () {
     recherche.style.display = suivi ? 'none' : '';
     filtreAlli.style.display = suivi ? 'none' : '';
     if (suivi) choix.style.display = filtreType.style.display = filtreStatut.style.display = filtreHeure.style.display = 'none';
+    filtresBox.style.display = 'grid';
   }
-  [choix, filtreAlli, filtreType, filtreStatut, filtreHeure, selAlli, selDe, selA].forEach((f) => {
-    Object.assign(f.style, { width: 'calc(50% - 4px)', height: '46px', fontSize: '16px', margin: '0 4px 10px 0', boxSizing: 'border-box' });
-  });
-  recherche.style.height = '42px';
-  recherche.style.fontSize = '16px';
+  recherche.style.minHeight = '40px';
+  recherche.style.fontSize = '15px';
   majOnglet();
   function rafraichir() {
     majOnglet();
@@ -3013,13 +3273,13 @@ lancer('TRACEUR', function () {
   const avantApres = (m) => ligne(m.j.pseudo + ' : tdc ' + m.a.field.toLocaleString('fr-FR') + ' → ' + m.j.field.toLocaleString('fr-FR') + ' cm²');
 
   function depliable(bloc, joueursConcernes, ouvert) {
-    const detail = el('div', 'margin-top:4px;padding:4px 8px;background:#E2D19A;border-radius:8px');
+    const detail = el('div', 'margin-top:6px;padding:6px 8px;background:#fff4d9;border:1px solid #b89a5e;border-radius:8px');
     joueursConcernes.forEach((m) => {
       detail.append(avantApres(m));
       if (m.tro) detail.append(ligne(m.j.pseudo + ' : trophées ' + m.a.trophyScore + ' → ' + m.j.trophyScore));
     });
     detail.style.display = ouvert ? '' : 'none';
-    const fleche = el('span', 'float:right;color:#A8945A;padding-left:8px', ouvert ? '▲' : '▼');
+    const fleche = el('span', 'float:right;color:#88602c;padding-left:8px', ouvert ? '▲' : '▼');
     bloc.prepend(fleche);
     bloc.append(detail);
     bloc.style.cursor = 'pointer';
@@ -3089,10 +3349,10 @@ lancer('TRACEUR', function () {
         if (total < 150) blocs.push(bloc);
         total++;
       }
-      if (blocs.length) resultat.append(el('h4', 'margin:14px 0 2px;background:#E2D19A;padding:4px 6px;border-radius:8px', heure(it.de) + ' → ' + toDate(it.a).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })), ...blocs);
+      if (blocs.length) resultat.append(el('h4', 'margin:14px 0 4px;padding:5px 8px', heure(it.de) + ' → ' + toDate(it.a).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })), ...blocs);
     }
     if (bilan.size) {
-      const encart = el('div', 'margin:10px 0;background:#E2D19A;border:1px solid #A8945A;border-radius:8px;padding:6px 8px;line-height:1.5');
+      const encart = el('div', 'margin:10px 0;background:var(--fz-gradient-carte);border:1px solid var(--fz-bordure);border-radius:var(--fz-rayon-carte);box-shadow:var(--fz-ombre-relief);padding:8px 10px;line-height:1.5');
       encart.append(el('div', 'font-weight:bold;margin-bottom:4px', 'Bilan prises liées par alliance'));
       let totPris = 0, totPerdu = 0, totTro = 0;
       [...bilan.entries()].sort((a, b) => (b[1].pris + b[1].perdu) - (a[1].pris + a[1].perdu)).forEach(([tag, s]) => {
@@ -3107,7 +3367,7 @@ lancer('TRACEUR', function () {
         ));
       });
       if (bilan.size > 1) {
-        const d = el('div', 'border-top:1px solid #A8945A;margin-top:4px;padding-top:4px');
+        const d = el('div', 'border-top:1px solid #88602c;margin-top:4px;padding-top:4px');
         d.append(
           el('b', '', 'Total'),
           ' · pris : ', chiffre(totPris),
@@ -3135,7 +3395,9 @@ lancer('TRACEUR', function () {
     if ([...e.children].some((c) => c.tagName === 'DIV')) return enTexte(e) + '\n';
     return (e.tagName === 'H4' ? '\n' : '') + [...e.childNodes].map((c) => (c.nodeName === 'BR' ? '\n' : c.textContent)).join('');
   }).join('\n');
-  const copier = el('button', 'width:100%;height:42px;font-size:16px;margin:8px 0;border:1px solid #A8945A;border-radius:8px;background:#E2D19A;color:#222', 'Copier les résultats');
+  const copier = el('button', 'width:100%;min-height:40px;font-size:15px;margin:8px 0', 'Copier les résultats');
+  copier.type = 'button';
+  copier.className = 'fz-bouton';
   copier.onclick = () => {
     const filtres = [{ mouv: 'Mouvements', statut: 'Vacances / bannis', alliance: 'Alliance' }[onglet]].concat(
       [choix, filtreAlli, filtreType, filtreStatut, filtreHeure, selAlli, selDe, selA]
@@ -3157,8 +3419,15 @@ lancer('TRACEUR', function () {
 
   function placer() {
     const bandeau = document.getElementById('menu_horizontal');
-    const haut = bandeau ? Math.max(0, bandeau.getBoundingClientRect().bottom) : 0;
-    Object.assign(panneau.style, { top: haut + 'px', bottom: '8px', maxHeight: 'none' });
+    const rawHaut = bandeau ? Math.max(0, bandeau.getBoundingClientRect().bottom) : 0;
+    const mobile = window.innerWidth <= 650;
+    const haut = mobile ? 6 : Math.max(8, Math.min(rawHaut > 0 ? rawHaut + 6 : 12, Math.round(window.innerHeight * 0.22)));
+    Object.assign(panneau.style, {
+      top: haut + 'px',
+      bottom: mobile ? '6px' : '10px',
+      height: 'auto',
+      maxHeight: 'none'
+    });
   }
 
   const suggestions = el('div', 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px');
@@ -3173,7 +3442,9 @@ lancer('TRACEUR', function () {
       .filter((j) => j.pseudo.toLowerCase().includes(q))
       .sort((a, b) => debut(a) - debut(b) || a.pseudo.localeCompare(b.pseudo)).slice(0, 8)
       .forEach((j) => {
-        const b = el('button', 'padding:10px 14px;font-size:16px;border:1px solid #A8945A;border-radius:8px;background:#E2D19A;color:#222', j.pseudo);
+        const b = el('button', 'padding:8px 12px;font-size:14px', j.pseudo);
+        b.type = 'button';
+        b.className = 'fz-bouton';
         b.onclick = () => {
           recherche.value = j.pseudo;
           suggestions.textContent = '';
@@ -3188,44 +3459,74 @@ lancer('TRACEUR', function () {
   const differer = (f) => { let t; return () => { clearTimeout(t); t = setTimeout(f, 400); }; };
   recherche.oninput = differer(() => { proposerJoueurs(); if (intervalles.length) afficher(); });
 
+  function fermerTraceur() {
+    panneau.style.display = 'none';
+    fond.style.display = 'none';
+  }
   function basculer() {
     const ouvrir = panneau.style.display === 'none';
-    panneau.style.display = ouvrir ? 'block' : 'none';
+    fond.style.display = ouvrir ? 'block' : 'none';
+    panneau.style.display = ouvrir ? 'flex' : 'none';
     if (ouvrir) { placer(); intervalles = []; rafraichir(); }
   }
+  fond.onclick = fermerTraceur;
   choix.onchange = charger;
 
 
-  panneau.id = 'fzTraceur';
-  const relief = 'box-shadow:none';
   const style = el('style');
   style.textContent = `
-    #fzTraceur{background:#E2D19A !important;color:#000 !important;border:2px solid #A8945A !important;border-radius:8px !important;box-shadow:none;font-family:Verdana,Tahoma,sans-serif !important;text-align:left}
-    #fzTraceur button,#fzTraceur select{background:#EFE3B8 !important;color:#000 !important;border:1px solid #A8945A !important;border-radius:8px !important;font-weight:600;${relief}}
-    #fzTraceur button.actif{background:#CFE0A8 !important}
-    #fzTraceur input{background:#EFE3B8 !important;color:#000 !important;border:1px solid #A8945A !important;border-radius:8px !important;padding:0 10px}
-    #fzTraceur h4{background:#E2D19A !important;border:1px solid #A8945A;border-radius:8px !important;${relief}}
+    #fzTraceur { max-width: 720px; }
+    #fzTraceur .fz-traceur-filtres {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    #fzTraceur .fz-traceur-filtres > select {
+      width: 100%;
+      min-width: 0;
+      height: 40px;
+      font-size: 14px;
+    }
+    #fzTraceur h4 {
+      background: var(--fz-gradient-titre);
+      border: 1px solid var(--fz-bordure);
+      border-radius: var(--fz-rayon-carte);
+      box-shadow: var(--fz-ombre-relief);
+      color: var(--fz-texte);
+    }
+    #fzTraceur a { color: var(--fz-texte); }
+    @media (max-width: 480px) {
+      #fzTraceur .fz-traceur-filtres { grid-template-columns: 1fr; }
+    }
   `;
   document.head.append(style);
-  const entete = el('div', 'position:relative;display:flex;justify-content:center;align-items:center;min-height:38px;margin-bottom:10px');
-  const titre = el('strong', 'background:#E2D19A;border:1px solid #A8945A;border-radius:8px;padding:7px 28px;font-size:15px;text-transform:uppercase;' + relief, 'Traceur');
-  const fermer = el('button', 'position:absolute;left:0;padding:7px 12px;font-size:13px', 'Fermer');
-  fermer.onclick = () => { panneau.style.display = 'none'; };
+  const entete = el('div');
+  entete.className = 'fz-entete';
+  const titre = el('strong', '', 'Traceur');
+  titre.className = 'fz-titre';
+  const fermer = el('button', '', 'Fermer');
+  fermer.type = 'button';
+  fermer.className = 'fz-bouton fz-fermer';
+  fermer.onclick = fermerTraceur;
   entete.append(titre, fermer);
   panneau.prepend(entete);
-  const versProfiler = el('button', 'flex:1;padding:9px 4px', 'Profiler');
-  const ongletTraceur = el('button', 'flex:1;padding:9px 4px', 'Traceur');
-  ongletTraceur.className = 'actif';
+  const versProfiler = el('button', 'flex:1;padding:8px 6px', 'Profiler');
+  versProfiler.type = 'button';
+  versProfiler.className = 'fz-bouton';
+  const ongletTraceur = el('button', 'flex:1;padding:8px 6px', 'Traceur');
+  ongletTraceur.type = 'button';
+  ongletTraceur.className = 'fz-bouton actif';
   const onglesEspionnage = el('div', 'display:flex;gap:6px;margin-bottom:10px');
   onglesEspionnage.append(ongletTraceur, versProfiler);
-  entete.after(onglesEspionnage);
+  corps.prepend(onglesEspionnage);
   versProfiler.onclick = () => {
-    panneau.style.display = 'none';
+    fermerTraceur();
     ESPIONNAGE.profiler.ouvrir();
   };
   ESPIONNAGE.traceur = {
     ouvrir: () => { if (panneau.style.display === 'none') basculer(); },
-    fermer: () => { panneau.style.display = 'none'; },
+    fermer: fermerTraceur,
     majOnglets: () => { versProfiler.style.display = ESPIONNAGE.profiler ? '' : 'none'; }
   };
 }); // fin MODULE 8 · TRACEUR
@@ -3672,7 +3973,7 @@ lancer('INSPECTEUR', function () {
         selectionFigee = false;
         cibleActive = null;
         boutonInspecter.textContent = activer ? '🎯 Cible' : '🔍 HTML';
-        boutonInspecter.style.background = activer ? '#ffeb3b' : '#fff';
+        boutonInspecter.style.background = activer ? '#ffeb3b' : '';
         if (!activer) {
             nettoyerSurvol();
         }
@@ -3730,6 +4031,7 @@ lancer('INSPECTEUR', function () {
         }
     });
 
+    fzInjecterThemeFenetres();
     const barre = document.createElement('div');
     barre.dataset.fzInspecteur = '1';
     barre.style.cssText = [
@@ -3742,10 +4044,12 @@ lancer('INSPECTEUR', function () {
         'gap:5px',
         'padding:6px',
         'max-width:calc(100vw - 16px)',
-        'background:#E2D19A',
-        'border:2px solid #A8945A',
-        'border-radius:8px',
-        'font:12px/1.2 Verdana,Tahoma,sans-serif'
+        'background:radial-gradient(ellipse at top,#ead4a0,transparent 80%),linear-gradient(145deg,#dfc28a,#bc9455)',
+        'color:#38240e',
+        'border:2px solid #88602c',
+        'border-radius:12px',
+        'box-shadow:0 6px 18px rgba(0,0,0,.35)',
+        'font:12px/1.2 Arial,sans-serif'
     ].join(';');
 
     const barreSelection = document.createElement('div');
@@ -3756,30 +4060,28 @@ lancer('INSPECTEUR', function () {
         'align-items:center',
         'gap:4px',
         'margin-bottom:2px',
-        'color:#000',
+        'color:#38240e',
         'font-size:11px'
     ].join(';');
 
     const labelSelecteur = document.createElement('span');
     labelSelecteur.dataset.fzInspecteur = '1';
     labelSelecteur.style.cssText =
-        'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#000';
+        'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#38240e';
 
-    function creerBouton(texte, onClick, bg = '#fff', titre = '') {
+    function creerBouton(texte, onClick, bg = '', titre = '') {
         const b = document.createElement('button');
         b.type = 'button';
         b.dataset.fzInspecteur = '1';
+        b.className = 'fz-bouton';
         b.textContent = texte;
         if (titre) b.title = titre;
         b.style.cssText = [
-            'padding:6px 8px',
-            `background:${bg}`,
-            'color:#111',
-            'border:1px solid #111',
-            'border-radius:8px',
-            'cursor:pointer',
-            'font-weight:600'
-        ].join(';');
+            'padding:5px 8px',
+            'min-height:28px',
+            'font-size:12px',
+            bg && bg !== '#fff' ? `background:${bg}` : ''
+        ].filter(Boolean).join(';');
         b.addEventListener('click', (e) => {
             e.stopPropagation();
             onClick(b);
@@ -4928,83 +5230,61 @@ lancer('EXPORT-TDC', function () {
     const hote = document.createElement('div');
     hote.id = 'fzProfiler';
     hote.hidden = true;
-    hote.style.cssText = 'position:fixed;inset:0;z-index:990;background:rgba(0,0,0,.45);font-family:Verdana,Tahoma,sans-serif;text-align:left';
+    hote.style.cssText = 'position:fixed;inset:0;z-index:2147483645;background:rgba(0,0,0,.38);font-family:Arial,sans-serif;text-align:left';
 
     const shadow = hote.attachShadow({ mode: 'open' });
     shadow.innerHTML = `
       <style>
-        :host([hidden]) { display: none !important; }
-        :host(:not([hidden])) { display: block; }
-        * { box-sizing: border-box; }
+        ${fzCssFenetres({ shadow: true })}
         .wrap {
-          position: fixed; top: 88px; left: 0; right: 0; margin: 0 auto;
-          width: 92vw; max-width: 680px; max-height: calc(100vh - 104px);
-          display: flex; flex-direction: column; overflow: hidden;
-          background: #E2D19A;
-          color: #000; border: 2px solid #A8945A; border-radius: 8px;
-          box-shadow: none; font: 14px/1.4 Verdana,Tahoma,sans-serif;
+          top: 48px;
+          max-width: 700px;
+          height: auto;
+          max-height: calc(100vh - 64px);
+          max-height: calc(100dvh - 64px);
         }
-        .top {
-          display: flex; align-items: center; justify-content: space-between; gap: 8px;
-          padding: 10px 14px; background: #E2D19A;
-          border-bottom: 1px solid #A8945A; flex-shrink: 0; position: relative; z-index: 2;
-        }
-        .title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; text-transform: uppercase; }
         .badge-src {
-          display: inline-block; padding: 2px 8px; border-radius: 8px;
-          font-size: 11px; font-weight: 700; background: #EFE3B8; color: #000;
-          border: 1px solid #A8945A;
+          display: inline-block; padding: 2px 8px; border-radius: 999px;
+          font-size: 11px; font-weight: 700; background: #fff4d9; color: #5d3d14;
+          border: 1px solid var(--fz-bordure);
         }
-        .btn {
-          background: #EFE3B8; color: #000;
-          border:1px solid #8a784a; border-radius: 8px; padding: 6px 12px;
-          font: 600 13px Verdana,Tahoma,sans-serif; cursor: pointer;
-          box-shadow: none;
-        }
-        .btn:hover { background: #F7EFD2; }
-        .btn.primary { background: #CFE0A8; color: #16220b; }
-        .body { padding: 12px; overflow: auto; min-height: 0; display: grid; gap: 10px; }
-        .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-        input[type="text"], select {
-          background: #EFE3B8; color: #000; border: 1px solid #A8945A;
-          border-radius: 8px; padding: 7px 10px; font-size: 14px;
-        }
-        .input-wrap { position: relative; flex: 1; min-width: 180px; display: flex; }
-        input[type="text"] { width: 100%; min-width: 0; }
+        .body { display: grid; gap: 10px; }
+        .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .input-wrap { position: relative; flex: 1 1 200px; min-width: 0; display: flex; }
+        .input-wrap input[type="text"] { width: 100%; min-width: 0; height: 38px; font-size: 14px; }
         .suggest-list {
           position: absolute; top: 100%; left: 0; right: 0; z-index: 20;
-          margin-top: 2px; background: #EFE3B8; border: 1px solid #A8945A;
-          border-radius: 8px; box-shadow: none;
+          margin-top: 2px; background: #fff8e7; border: 1px solid var(--fz-bordure);
+          border-radius: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.3);
           max-height: 240px; overflow-y: auto;
         }
         .suggest-item {
-          padding: 6px 10px; font-size: 13px; cursor: pointer;
+          padding: 7px 10px; font-size: 13px; cursor: pointer;
           display: flex; justify-content: space-between; align-items: center; gap: 8px;
           border-bottom: 1px solid rgba(136,96,44,.18);
         }
         .suggest-item:last-child { border-bottom: none; }
-        .suggest-item:hover { background: #E2D19A; }
-
-        /* Ligne d'options : alignement net case + sélecteur */
+        .suggest-item:hover { background: #f3dba3; }
         .options-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
           gap: 8px;
         }
         .opt-pair {
           display: flex;
           align-items: center;
           justify-content: space-between;
+          flex-wrap: wrap;
           gap: 8px;
           padding: 6px 8px;
-          border-radius: 8px;
+          border-radius: 9px;
           background: rgba(255,244,217,.45);
           border: 1px solid rgba(136,96,44,.35);
         }
         .opt-pair select {
           padding: 5px 8px;
           font-size: 12px;
-          height: 30px;
+          height: 32px;
         }
         .chk {
           display: inline-flex;
@@ -5012,11 +5292,11 @@ lancer('EXPORT-TDC', function () {
           gap: 7px;
           font-size: 12px;
           font-weight: 700;
-          color: #000;
+          color: var(--fz-texte);
           cursor: pointer;
           user-select: none;
           margin: 0;
-          height: 30px;
+          min-height: 30px;
         }
         .chk input[type="checkbox"] {
           appearance: none;
@@ -5027,9 +5307,9 @@ lancer('EXPORT-TDC', function () {
           height: 18px;
           margin: 0;
           padding: 0;
-          border: 1.5px solid #A8945A;
-          border-radius: 8px;
-          background: #EFE3B8;
+          border: 1.5px solid #6b491c;
+          border-radius: 5px;
+          background: #fff8e7;
           cursor: pointer;
         }
         .chk input[type="checkbox"]:checked {
@@ -5047,25 +5327,25 @@ lancer('EXPORT-TDC', function () {
           border-width: 0 2.2px 2.2px 0;
           transform: rotate(42deg);
         }
-
         .card {
-          background: #E2D19A; border: 1px solid #A8945A;
-          border-radius: 8px; padding: 10px; display: grid; gap: 6px;
+          background: var(--fz-gradient-carte); border: 1px solid var(--fz-bordure-carte);
+          border-radius: var(--fz-rayon-carte); padding: 10px; display: grid; gap: 6px;
+          box-shadow: var(--fz-ombre-relief); min-width: 0;
         }
-        .card h4 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; color: #000; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        .row { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px; background: rgba(255,244,217,.55); border-radius: 8px; }
+        .card h4 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; color: #5d3d14; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+        .row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; padding: 5px 7px; background: rgba(255,244,217,.55); border-radius: 6px; }
         .pct { font-weight: 700; color: #7a3b00; }
         .blocs-trigger {
           all: unset;
           cursor: pointer;
           text-decoration: underline;
           font-weight: 700;
-          color: #000;
+          color: #5d3d14;
           display: inline-flex;
           align-items: center;
           gap: 4px;
         }
-        .blocs-trigger:hover { color: #000; }
+        .blocs-trigger:hover { color: var(--fz-texte); }
         .blocs-menu {
           margin-top: 6px;
           display: grid;
@@ -5074,9 +5354,9 @@ lancer('EXPORT-TDC', function () {
           overflow: auto;
           padding: 8px;
           background: rgba(255,248,231,.82);
-          border: 1px solid #A8945A;
-          border-radius: 8px;
-          box-shadow: none;
+          border: 1px solid var(--fz-bordure);
+          border-radius: 10px;
+          box-shadow: var(--fz-ombre-creuse);
         }
         .blocs-menu[hidden] { display: none !important; }
         .blocs-item {
@@ -5084,32 +5364,37 @@ lancer('EXPORT-TDC', function () {
           padding: 5px 8px;
           background: rgba(255,255,255,.72);
           border: 1px solid rgba(136,96,44,.25);
-          border-radius: 8px;
+          border-radius: 7px;
+          overflow-wrap: anywhere;
         }
-        textarea {
-          width: 100%; min-height: 130px; background: #EFE3B8; color: #000;
-          border: 1px solid #A8945A; border-radius: 8px; padding: 8px;
-          font: 12px/1.4 Consolas, monospace; resize: vertical;
+        .warn { color: var(--fz-alerte); font-weight: 600; font-size: 12px; }
+        .muted { color: var(--fz-texte-secondaire); font-size: 12px; }
+        @media (max-width: 650px) {
+          .wrap {
+            top: 6px !important;
+            max-height: calc(100vh - 12px) !important;
+            max-height: calc(100dvh - 12px) !important;
+          }
+          .controls #p_run { flex: 1 1 100%; }
+          .input-wrap input[type="text"] { font-size: 15px; }
         }
-        .warn { color: #9c0f20; font-weight: 600; font-size: 12px; }
-        .muted { color: #3D3418; font-size: 12px; }
       </style>
-      <div class="wrap" id="p_wrap">
-        <div class="top">
-          <div class="title">${SVG_ENQUETEUR}<span>Profiler · Habitudes & Guerre</span></div>
-          <button type="button" class="btn" id="p_close">Fermer</button>
+      <div class="fz-panneau fz-panneau-auto wrap" id="p_wrap">
+        <div class="fz-entete">
+          <strong class="fz-titre">${SVG_ENQUETEUR}<span>Profiler · Habitudes &amp; Guerre</span></strong>
+          <button type="button" class="fz-bouton fz-fermer" id="p_close">Fermer</button>
         </div>
-        <div class="body">
-          <div style="display:flex;gap:6px;margin-bottom:8px">
-            <button type="button" class="btn" id="p_vers_traceur" style="flex:1">Traceur</button>
-            <button type="button" class="btn primary" style="flex:1">Profiler</button>
+        <div class="fz-corps body">
+          <div style="display:flex;gap:6px">
+            <button type="button" class="fz-bouton" id="p_vers_traceur" style="flex:1">Traceur</button>
+            <button type="button" class="fz-bouton actif" style="flex:1">Profiler</button>
           </div>
           <div class="controls">
             <div class="input-wrap">
               <input type="text" id="p_pseudo" autocomplete="off" placeholder="Pseudo du membre à profiler…" />
               <div class="suggest-list" id="p_suggest" hidden></div>
             </div>
-            <button type="button" class="btn primary" id="p_run">Analyser</button>
+            <button type="button" class="fz-bouton fz-bouton-primaire" id="p_run">Analyser</button>
           </div>
           <div id="p_status" class="muted">Saisis un pseudo pour croiser Traceur + forum.</div>
           <div class="options-grid">
@@ -5142,9 +5427,9 @@ lancer('EXPORT-TDC', function () {
           <div id="p_results"></div>
           <div class="card">
             <h4>Bloc prêt pour sujet de guerre</h4>
-            <textarea id="p_export" placeholder="Le texte du sujet guerre avec les habitudes apparaîtra ici…"></textarea>
-            <div class="controls">
-              <button type="button" class="btn" id="p_copy">Copier le texte</button>
+            <textarea id="p_export" class="fz-saisie" placeholder="Le texte du sujet guerre avec les habitudes apparaîtra ici…"></textarea>
+            <div class="fz-actions" style="margin:0">
+              <button type="button" class="fz-bouton" id="p_copy">Copier le texte</button>
             </div>
           </div>
         </div>
@@ -5179,9 +5464,9 @@ lancer('EXPORT-TDC', function () {
           basBandeau = Math.max(basBandeau, r.bottom);
         }
       }
-      const topPx = basBandeau > 0 ? Math.round(basBandeau + 8) : 88;
+      const topPx = window.innerWidth <= 650 ? 6 : Math.max(12, Math.min(basBandeau > 0 ? Math.round(basBandeau + 8) : 48, Math.round(window.innerHeight * 0.22)));
       wrapEl.style.top = `${topPx}px`;
-      wrapEl.style.maxHeight = `calc(100vh - ${topPx + 14}px)`;
+      wrapEl.style.maxHeight = `calc(100vh - ${topPx + 12}px)`;
     }
 
     function ouvrir(pseudoInitial = '') {
@@ -5923,25 +6208,18 @@ lancer('TABLEAU-BORD', function () {
 
     function creerPopupDroite() {
         if (popupEl) return popupEl;
+        fzInjecterThemeFenetres();
         popupEl = document.createElement('div');
         popupEl.id = 'fz_cp_popup_droite';
+        popupEl.className = 'fz-popover';
         popupEl.style.position = 'fixed';
         popupEl.style.display = 'none';
-        popupEl.style.zIndex = '10000';
+        popupEl.style.zIndex = '2147483646';
         popupEl.style.minWidth = '210px';
-        popupEl.style.maxWidth = '310px';
-        popupEl.style.overflow = 'visible';
-        popupEl.style.padding = '7px 11px';
-        popupEl.style.background = '#2a2b28';
-        popupEl.style.color = '#ece8de';
-        popupEl.style.border = '1px solid #6c6a62';
-        popupEl.style.borderRadius = '8px';
-        popupEl.style.boxShadow = 'none';
-        popupEl.style.fontFamily = 'Verdana,Tahoma,sans-serif';
-        popupEl.style.fontSize = '12px';
-        popupEl.style.lineHeight = '1.32';
+        popupEl.style.maxWidth = '320px';
+        popupEl.style.overflow = 'auto';
+        popupEl.style.padding = '8px 10px';
         popupEl.style.opacity = '1';
-        popupEl.style.boxSizing = 'border-box';
 
         popupEl.addEventListener('mouseenter', function () { clearTimeout(hideTimeout); });
         popupEl.addEventListener('mouseleave', function () { cacherPopup(); });
@@ -5981,20 +6259,20 @@ lancer('TABLEAU-BORD', function () {
         if (Array.isArray(info.entries) && info.entries.length > 0) {
             for (var i = 0; i < info.entries.length; i++) {
                 var item = info.entries[i];
-                rowsHtml += '<tr>' +
-                    '<td style="padding:1.5px 12px 1.5px 0;color:#f3efe6;white-space:nowrap;">' + item.gauche + '</td>' +
-                    '<td style="padding:1.5px 0;color:#cfc9ba;text-align:right;white-space:nowrap;">' + item.droite + '</td>' +
+                rowsHtml += '<tr style="border-bottom:1px solid rgba(136,96,44,0.22);">' +
+                    '<td style="padding:3px 10px 3px 0;color:#38240e;font-weight:600;white-space:nowrap;">' + item.gauche + '</td>' +
+                    '<td style="padding:3px 0;color:#725d34;text-align:right;white-space:nowrap;">' + item.droite + '</td>' +
                     '</tr>';
             }
         } else {
             rowsHtml = '<tr>' +
-                '<td style="padding:2px 12px 2px 0;color:#f3efe6;">' + (info.detailHtml || '<i>Aucune activité</i>') + '</td>' +
-                '<td style="padding:2px 0;color:#cfc9ba;text-align:right;white-space:nowrap;">' + (tempsTxt || '-') + '</td>' +
+                '<td style="padding:3px 10px 3px 0;color:#38240e;">' + (info.detailHtml || '<i>Aucune activité</i>') + '</td>' +
+                '<td style="padding:3px 0;color:#725d34;text-align:right;white-space:nowrap;">' + (tempsTxt || '-') + '</td>' +
                 '</tr>';
         }
 
         pop.innerHTML =
-            '<div style="font-size:11.5px;font-weight:bold;letter-spacing:0.5px;color:#e6c567;border-bottom:1px solid #525049;padding-bottom:3px;margin-bottom:5px;display:flex;justify-content:space-between;gap:12px;">' +
+            '<div class="fz-popover-titre">' +
             '<span>' + (titres[key] || key.toUpperCase()) + '</span>' +
             '<span>' + (tempsTxt || '') + '</span>' +
             '</div>' +
@@ -6005,19 +6283,29 @@ lancer('TABLEAU-BORD', function () {
         var rectBoite = boite.getBoundingClientRect();
         var rectLigne = trEl.getBoundingClientRect();
 
+        var espaceDroite = window.innerWidth - rectBoite.right - 16;
         pop.style.display = 'block';
-        pop.style.maxHeight = (window.innerHeight - 12) + 'px';
-        pop.style.maxWidth = Math.max(180, window.innerWidth - rectBoite.right - 16) + 'px';
+        pop.style.maxHeight = (window.innerHeight - 16) + 'px';
+        pop.style.maxWidth = (espaceDroite >= 200 ? Math.min(320, espaceDroite) : Math.min(320, window.innerWidth - 16)) + 'px';
         var popRect = pop.getBoundingClientRect();
 
-        var left = Math.round(rectBoite.right + 8);
-        if (left + popRect.width > window.innerWidth - 6) {
-            left = Math.max(Math.round(rectBoite.right + 4), window.innerWidth - popRect.width - 6);
-        }
-
-        var top = Math.round(rectLigne.top);
-        if (key === 'chasse' || key === 'attaque' || key === 'convoi' || top + popRect.height > window.innerHeight - 6) {
-            top = Math.max(6, Math.min(Math.round(rectLigne.top), window.innerHeight - popRect.height - 6));
+        var left;
+        var top;
+        if (espaceDroite >= 200) {
+            left = Math.round(rectBoite.right + 8);
+            if (left + popRect.width > window.innerWidth - 8) {
+                left = Math.max(8, window.innerWidth - popRect.width - 8);
+            }
+            top = Math.round(rectLigne.top);
+            if (key === 'chasse' || key === 'attaque' || key === 'convoi' || top + popRect.height > window.innerHeight - 8) {
+                top = Math.max(8, Math.min(Math.round(rectLigne.top), window.innerHeight - popRect.height - 8));
+            }
+        } else {
+            left = Math.max(8, Math.min(Math.round(rectBoite.left), window.innerWidth - popRect.width - 8));
+            top = Math.round(rectLigne.bottom + 6);
+            if (top + popRect.height > window.innerHeight - 8) {
+                top = Math.max(8, Math.round(rectLigne.top - popRect.height - 6));
+            }
         }
 
         pop.style.left = left + 'px';
@@ -8124,64 +8412,42 @@ const etatLignes = {};
       };
     }
 
+    fzInjecterThemeFenetres();
     modale = document.createElement("div");
     modale.id = "fz_simu_ponte_modale";
+    modale.className = "fz-fond";
     modale.style.cssText = [
-      "position:fixed",
-      "inset:0",
-      "background:rgba(0,0,0,0.65)",
-      "z-index:100000",
       "display:flex",
       "align-items:center",
       "justify-content:center",
-      "padding:10px",
-      "font-family:Verdana,Tahoma,sans-serif",
+      "padding:8px",
+      "z-index:2147483645",
     ].join(";");
 
     const fenetre = document.createElement("div");
+    fenetre.className = "fz-panneau fz-panneau-auto";
     fenetre.style.cssText = [
-      "width:100%",
-      "max-width:520px",
-      "max-height:88vh",
-      "background:#D8C58A",
-      "color:#000",
-      "border:2px solid #A8945A",
-      "border-radius:8px",
-      "box-shadow:none",
-      "display:flex",
-      "flex-direction:column",
-      "overflow:hidden",
+      "position:relative",
+      "top:auto",
+      "left:auto",
+      "right:auto",
+      "margin:0",
+      "width:min(94vw, 580px)",
+      "max-width:580px",
     ].join(";");
 
     const header = document.createElement("div");
-    header.style.cssText = [
-      "display:flex",
-      "align-items:center",
-      "justify-content:space-between",
-      "padding:8px 10px",
-      "background:#D8C58A",
-      "border-bottom:1px solid #A8945A",
-      "font-weight:bold",
-      "font-size:12px",
-    ].join(";");
+    header.className = "fz-entete";
 
-    const titreSpan = document.createElement("span");
+    const titreSpan = document.createElement("strong");
+    titreSpan.className = "fz-titre";
     titreSpan.textContent = "Simulateur de ponte";
 
     const btnFermer = document.createElement("button");
     btnFermer.type = "button";
-    btnFermer.textContent = "✕";
+    btnFermer.className = "fz-bouton fz-fermer";
+    btnFermer.textContent = "Fermer";
     btnFermer.title = "Fermer";
-    btnFermer.style.cssText = [
-      "background:#b64635",
-      "color:#fff",
-      "border:1px solid #7d291d",
-      "border-radius:8px",
-      "padding:2px 7px",
-      "font-weight:bold",
-      "cursor:pointer",
-      "font-size:11px",
-    ].join(";");
     btnFermer.addEventListener("click", () => {
       modale.style.display = "none";
     });
@@ -8189,17 +8455,19 @@ const etatLignes = {};
     header.appendChild(titreSpan);
     header.appendChild(btnFermer);
 
+    const corps = document.createElement("div");
+    corps.className = "fz-corps";
+
     const barreTdp = document.createElement("div");
+    barreTdp.className = "fz-bloc";
     barreTdp.style.cssText = [
       "display:flex",
       "align-items:center",
       "justify-content:space-between",
       "gap:8px",
-      "padding:8px 10px",
-      "background:#E2D19A",
-      "border-bottom:1px solid #A8945A",
-      "font-size:11px",
+      "font-size:12px",
       "flex-wrap:wrap",
+      "margin-bottom:8px",
     ].join(";");
 
     const labelNiv = document.createElement("label");
@@ -8212,10 +8480,10 @@ const etatLignes = {};
 
     const btnMoinsNiv = document.createElement("button");
     btnMoinsNiv.type = "button";
+    btnMoinsNiv.className = "fz-bouton";
     btnMoinsNiv.textContent = "▼";
     btnMoinsNiv.title = "Diminuer le niveau";
-    btnMoinsNiv.style.cssText =
-      "padding:2px 7px;background:#D8C58A;border:1px solid #A8945A;border-radius:8px;cursor:pointer;font-weight:bold;font-size:11px;";
+    btnMoinsNiv.style.cssText = "padding:4px 9px;min-height:28px;font-size:11px;";
 
     const inputNiveau = document.createElement("input");
     inputNiveau.id = "fz_simu_tdp_input";
@@ -8225,14 +8493,14 @@ const etatLignes = {};
     inputNiveau.value = String(niveauTotal);
     inputNiveau.title = "Somme auto de TDP + Couveuse + Solarium, modifiable à la main";
     inputNiveau.style.cssText =
-      "width:68px;padding:3px 5px;background:#fff;color:#000;border:1px solid #A8945A;border-radius:8px;font-size:11px;font-weight:bold;text-align:center;";
+      "width:68px;padding:4px 6px;font-size:12px;font-weight:bold;text-align:center;";
 
     const btnPlusNiv = document.createElement("button");
     btnPlusNiv.type = "button";
+    btnPlusNiv.className = "fz-bouton";
     btnPlusNiv.textContent = "▲";
     btnPlusNiv.title = "Augmenter le niveau";
-    btnPlusNiv.style.cssText =
-      "padding:2px 7px;background:#D8C58A;border:1px solid #A8945A;border-radius:8px;cursor:pointer;font-weight:bold;font-size:11px;";
+    btnPlusNiv.style.cssText = "padding:4px 9px;min-height:28px;font-size:11px;";
 
     const zoneGaucheNiv = document.createElement("div");
     zoneGaucheNiv.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
@@ -8243,24 +8511,24 @@ const etatLignes = {};
     zoneGaucheNiv.appendChild(controleNiv);
 
     const bonusInfo = document.createElement("span");
-    bonusInfo.style.cssText = "font-size:10.5px;font-weight:bold;color:#000;white-space:nowrap;";
+    bonusInfo.style.cssText = "font-size:11.5px;font-weight:bold;color:#38240e;white-space:nowrap;";
 
     barreTdp.appendChild(zoneGaucheNiv);
     barreTdp.appendChild(bonusInfo);
 
     const wrapTable = document.createElement("div");
-    wrapTable.style.cssText = "overflow:auto;flex:1;padding:6px 8px;";
+    wrapTable.className = "fz-table-scroll";
+    wrapTable.style.cssText = "margin-bottom:10px;border:1px solid #88602c;border-radius:10px;background:rgba(255,244,217,.45);";
 
     const table = document.createElement("table");
-    table.style.cssText =
-      "width:100%;border-collapse:collapse;font-size:11px;background:#EFE3B8;";
+    table.style.cssText = "width:100%;border-collapse:collapse;font-size:12px;margin:0;";
 
     table.innerHTML = `
       <thead>
-        <tr style="background:#D8C58A;color:#000;text-align:left;">
-          <th style="padding:5px 6px;border-bottom:1px solid #A8945A;">Unité</th>
-          <th style="padding:5px 6px;border-bottom:1px solid #A8945A;">Nombre</th>
-          <th style="padding:5px 6px;border-bottom:1px solid #A8945A;">Temps</th>
+        <tr style="background:linear-gradient(180deg,#f4d58b,#d6a54b 48%,#b78330);color:#38240e;text-align:left;">
+          <th style="padding:6px 8px;border-bottom:1px solid #88602c;text-align:left;">Unité</th>
+          <th style="padding:6px 8px;border-bottom:1px solid #88602c;text-align:right;">Nombre</th>
+          <th style="padding:6px 8px;border-bottom:1px solid #88602c;text-align:right;">Temps</th>
         </tr>
       </thead>
       <tbody></tbody>
@@ -8272,29 +8540,29 @@ const etatLignes = {};
     for (const cle of clesUnites) {
       const info = STATS_UNITES[cle];
       const tr = document.createElement("tr");
-      tr.style.borderBottom = "1px solid #d5c38e";
+      tr.style.borderBottom = "1px solid rgba(136,96,44,0.28)";
 
       const tdUnite = document.createElement("td");
       tdUnite.textContent = info.nom;
-      tdUnite.style.cssText = "padding:4px 6px;font-weight:bold;color:#000;";
+      tdUnite.style.cssText = "padding:5px 8px;font-weight:bold;color:#38240e;white-space:normal;";
 
       const tdNombre = document.createElement("td");
-      tdNombre.style.cssText = "padding:4px 6px;";
+      tdNombre.style.cssText = "padding:4px 6px;text-align:right;";
 
       const inpNombre = document.createElement("input");
       inpNombre.type = "text";
       inpNombre.value = String(etatLignes[cle].nombre);
       inpNombre.style.cssText =
-        "width:96px;padding:2px 5px;background:#fff;color:#000;border:1px solid #A8945A;border-radius:8px;font-size:10.5px;text-align:right;";
+        "width:92px;max-width:100%;padding:4px 6px;font-size:12px;text-align:right;";
 
       const tdTemps = document.createElement("td");
-      tdTemps.style.cssText = "padding:4px 6px;";
+      tdTemps.style.cssText = "padding:4px 6px;text-align:right;";
 
       const inpTemps = document.createElement("input");
       inpTemps.type = "text";
       inpTemps.value = formaterDureeCourte(etatLignes[cle].tempsSec);
       inpTemps.style.cssText =
-        "width:118px;padding:2px 5px;background:#fff;color:#000;border:1px solid #A8945A;border-radius:8px;font-size:10.5px;";
+        "width:110px;max-width:100%;padding:4px 6px;font-size:12px;";
 
       tdNombre.appendChild(inpNombre);
       tdTemps.appendChild(inpTemps);
@@ -8387,26 +8655,27 @@ const etatLignes = {};
     });
 
     const blocTdpInverse = document.createElement("div");
+    blocTdpInverse.className = "fz-carte";
     blocTdpInverse.style.cssText = [
-      "padding:8px 10px",
-      "background:#D8C58A",
-      "border-top:1px solid #A8945A",
-      "font-size:10.5px",
+      "padding:10px",
+      "font-size:12px",
       "display:flex",
       "flex-direction:column",
-      "gap:6px",
+      "align-items:stretch",
+      "text-align:left",
+      "gap:8px",
     ].join(";");
 
     const titreInverse = document.createElement("div");
     titreInverse.textContent = "Trouver le niveau depuis troupes + durée";
-    titreInverse.style.cssText = "font-weight:bold;color:#000;";
+    titreInverse.style.cssText = "font-weight:bold;color:#38240e;";
 
     const ligneChampsInverse = document.createElement("div");
     ligneChampsInverse.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
 
     const selectUniteInv = document.createElement("select");
     selectUniteInv.style.cssText =
-      "padding:3px 5px;background:#fff;color:#000;border:1px solid #A8945A;border-radius:8px;font-size:10.5px;max-width:155px;";
+      "padding:4px 6px;font-size:12px;max-width:165px;";
     for (const cle of clesUnites) {
       const opt = document.createElement("option");
       opt.value = cle;
@@ -8420,42 +8689,42 @@ const etatLignes = {};
     inpQteInv.placeholder = "Nombre";
     inpQteInv.value = "";
     inpQteInv.style.cssText =
-      "width:105px;padding:3px 5px;background:#fff;color:#000;border:1px solid #A8945A;border-radius:8px;font-size:10.5px;text-align:right;";
+      "width:105px;padding:4px 6px;font-size:12px;text-align:right;";
 
     function creerCaseDuree(labelTxt, valInit, largeurPx = 46) {
       const wrap = document.createElement("span");
-      wrap.style.cssText = "display:inline-flex;align-items:center;gap:2px;";
+      wrap.style.cssText = "display:inline-flex;align-items:center;gap:3px;";
       const inp = document.createElement("input");
       inp.type = "number";
       inp.min = "0";
       inp.step = "any";
       inp.value = String(valInit);
       inp.title = labelTxt;
-      inp.style.cssText = `width:${largeurPx}px;padding:3px 4px;background:#fff;color:#000;border:1px solid #A8945A;border-radius:8px;font-size:10.5px;text-align:right;`;
+      inp.style.cssText = `width:${largeurPx}px;padding:4px 4px;font-size:12px;text-align:right;`;
       const lbl = document.createElement("span");
       lbl.textContent = labelTxt;
-      lbl.style.cssText = "font-size:10px;color:#000;";
+      lbl.style.cssText = "font-size:11px;color:#38240e;font-weight:600;";
       wrap.appendChild(inp);
       wrap.appendChild(lbl);
       return { wrap, inp };
     }
 
-    const caseJours = creerCaseDuree("j", "", 44);
-    const caseHeures = creerCaseDuree("h", "", 44);
-    const caseMinutes = creerCaseDuree("m", "", 46);
-    const caseSecondes = creerCaseDuree("s", "", 46);
+    const caseJours = creerCaseDuree("j", "", 48);
+    const caseHeures = creerCaseDuree("h", "", 48);
+    const caseMinutes = creerCaseDuree("m", "", 50);
+    const caseSecondes = creerCaseDuree("s", "", 50);
 
     const ligneResultatInv = document.createElement("div");
     ligneResultatInv.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;";
 
     const resultatNivSpan = document.createElement("span");
-    resultatNivSpan.style.cssText = "font-weight:bold;color:#000;";
+    resultatNivSpan.style.cssText = "font-weight:bold;color:#38240e;";
 
     const btnAppliquerNiv = document.createElement("button");
     btnAppliquerNiv.type = "button";
+    btnAppliquerNiv.className = "fz-bouton";
     btnAppliquerNiv.textContent = "Appliquer ce niveau";
-    btnAppliquerNiv.style.cssText =
-      "padding:3px 8px;background:#D8C58A;color:#000;border:1px solid #A8945A;border-radius:8px;cursor:pointer;font-weight:bold;font-size:10.5px;";
+    btnAppliquerNiv.style.cssText = "padding:5px 10px;font-size:12px;";
 
     let dernierNivCalcule = null;
 
@@ -8540,10 +8809,11 @@ const etatLignes = {};
     calculerNiveauDepuisTroupesEtDuree();
 
     wrapTable.appendChild(table);
+    corps.appendChild(barreTdp);
+    corps.appendChild(wrapTable);
+    corps.appendChild(blocTdpInverse);
     fenetre.appendChild(header);
-    fenetre.appendChild(barreTdp);
-    fenetre.appendChild(wrapTable);
-    fenetre.appendChild(blocTdpInverse);
+    fenetre.appendChild(corps);
     modale.appendChild(fenetre);
 
     modale.addEventListener("click", (e) => {
@@ -9856,46 +10126,54 @@ lancer('CHASSEURS', function () {
                 var existante = document.getElementById("fz_mf_recap_modal");
                 if (existante) existante.remove();
 
+                fzInjecterThemeFenetres();
+
                 var okItems = logsRecap.filter(function (x) { return x.statut === "ok"; });
                 var koItems = logsRecap.filter(function (x) { return x.statut === "ko"; });
 
                 var overlay = document.createElement("div");
                 overlay.id = "fz_mf_recap_modal";
-                overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;font:13px/1.45 Verdana,Tahoma,sans-serif;";
+                overlay.className = "fz-fond";
+                overlay.style.cssText = "display:flex;align-items:center;justify-content:center;padding:8px;z-index:2147483645;";
 
-                var modal = document.createElement("div");
-                modal.style.cssText = "background:#fff;color:#222;max-width:640px;width:100%;max-height:85vh;overflow:auto;border-radius:8px;padding:16px;box-shadow:none;";
+                var modal = document.createElement("section");
+                modal.className = "fz-panneau fz-panneau-auto";
+                modal.style.cssText = "position:relative;top:auto;left:auto;right:auto;margin:0;width:min(94vw,660px);max-width:660px;";
 
                 var rowsHtml = logsRecap.map(function (item) {
                     var estOk = item.statut === "ok";
-                    var bgRow = estOk ? "rgba(60,180,75,0.16)" : "rgba(220,60,60,0.16)";
+                    var bgRow = estOk ? "rgba(105,168,73,0.18)" : "rgba(215,121,89,0.22)";
                     var badge = estOk
-                        ? '<span style="color:#1f6f26;font-weight:bold;">✓ Succès</span>'
-                        : '<span style="color:#C5130F;font-weight:bold;">✗ Échec</span>';
-                    return '<tr style="background:' + bgRow + ';border-bottom:1px solid #ddd;">' +
-                        '<td style="padding:6px 8px;">' + badge + '</td>' +
-                        '<td style="padding:6px 8px;font-weight:bold;">' + escHtml(item.pseudo) + '</td>' +
-                        '<td style="padding:6px 8px;">' + escHtml(item.detail) + '</td>' +
+                        ? '<span style="color:#1e5c12;font-weight:bold;">✓ Succès</span>'
+                        : '<span style="color:#a32d46;font-weight:bold;">✗ Échec</span>';
+                    return '<tr style="background:' + bgRow + ';border-bottom:1px solid rgba(136,96,44,0.3);">' +
+                        '<td style="padding:7px 8px;text-align:left;">' + badge + '</td>' +
+                        '<td style="padding:7px 8px;font-weight:bold;text-align:left;">' + escHtml(item.pseudo) + '</td>' +
+                        '<td style="padding:7px 8px;text-align:left;white-space:normal;">' + escHtml(item.detail) + '</td>' +
                     '</tr>';
                 }).join("");
 
                 modal.innerHTML =
-                    '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ccc;padding-bottom:8px;margin-bottom:10px;">' +
-                        '<h3 style="margin:0;font-size:16px;">Récapitulatif Multiflood (' + okItems.length + ' succès / ' + koItems.length + ' échec(s))</h3>' +
-                        '<button type="button" id="fz_mf_recap_close" class="fz_btn fz_ko" style="padding:4px 10px;font-size:12px;">Fermer</button>' +
+                    '<div class="fz-entete">' +
+                        '<strong class="fz-titre">Récapitulatif Multiflood</strong>' +
+                        '<button type="button" id="fz_mf_recap_close" class="fz-bouton fz-fermer">Fermer</button>' +
                     '</div>' +
-                    '<div style="margin-bottom:10px;display:flex;gap:12px;flex-wrap:wrap;">' +
-                        '<span style="color:#1f6f26;font-weight:bold;">Envois réussis : ' + okItems.length + '</span>' +
-                        '<span style="color:#C5130F;font-weight:bold;">Échecs : ' + koItems.length + '</span>' +
-                    '</div>' +
-                    '<table style="width:100%;border-collapse:collapse;">' +
-                        '<tr style="background:#f2f2f2;font-weight:bold;border-bottom:2px solid #bbb;">' +
-                            '<td style="padding:6px 8px;">État</td>' +
-                            '<td style="padding:6px 8px;">Cible</td>' +
-                            '<td style="padding:6px 8px;">Détail</td>' +
-                        '</tr>' +
-                        (rowsHtml || '<tr><td colspan="3" style="padding:10px;text-align:center;">Aucune donnée enregistrée.</td></tr>') +
-                    '</table>';
+                    '<div class="fz-corps">' +
+                        '<div class="fz-cartes" style="grid-template-columns:repeat(2,minmax(0,1fr));">' +
+                            '<div class="fz-carte fz-succes"><span>Envois réussis</span><strong>' + okItems.length + '</strong></div>' +
+                            '<div class="fz-carte fz-echec"><span>Échecs</span><strong>' + koItems.length + '</strong></div>' +
+                        '</div>' +
+                        '<div class="fz-table-scroll">' +
+                            '<table style="margin:0;">' +
+                                '<thead><tr style="background:var(--fz-gradient-carte);font-weight:bold;">' +
+                                    '<th style="text-align:left;">État</th>' +
+                                    '<th style="text-align:left;">Cible</th>' +
+                                    '<th style="text-align:left;">Détail</th>' +
+                                '</tr></thead>' +
+                                '<tbody>' + (rowsHtml || '<tr><td colspan="3" style="padding:10px;text-align:center;">Aucune donnée enregistrée.</td></tr>') + '</tbody>' +
+                            '</table>' +
+                        '</div>' +
+                    '</div>';
 
                 overlay.appendChild(modal);
                 document.body.appendChild(overlay);
@@ -10220,35 +10498,32 @@ const WIDGET_ID = 'fz-horloge-autonome';
     }
 
     function creerPopover() {
+        fzInjecterThemeFenetres();
         const pop = document.createElement('div');
         pop.id = POPOVER_ID;
+        pop.className = 'fz-popover';
         pop.style.cssText = [
             'display:none',
             'position:fixed',
-            'padding:7px 8px',
-            'border:1px solid #A8945A',
-            'border-radius:8px',
-            'background:#EFE3B8',
-            'color:#000',
-            'font:11px/1.3 Verdana,Tahoma,sans-serif',
-            'box-shadow:none',
+            'padding:8px 10px',
             'z-index:2147483647',
-            'min-width:170px',
+            'min-width:190px',
+            'max-width:calc(100vw - 16px)',
             'user-select:none'
         ].join(';');
 
+        const titrePop = document.createElement('div');
+        titrePop.className = 'fz-popover-titre';
+        titrePop.innerHTML = '<span>Horloge</span>';
+
         const btnMiniStyle = [
-            'padding:1px 6px',
-            'border:1px solid #A8945A',
-            'border-radius:8px',
-            'background:#E2D19A',
-            'color:#000',
-            'font:bold 10px Verdana,Tahoma,sans-serif',
-            'cursor:pointer'
+            'padding:3px 8px',
+            'min-height:26px',
+            'font-size:11px'
         ].join(';');
 
         const ligneMs = document.createElement('div');
-        ligneMs.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:6px;';
+        ligneMs.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;';
 
         const labelMs = document.createElement('span');
         labelMs.textContent = 'Décalage (ms) :';
@@ -10258,41 +10533,41 @@ const WIDGET_ID = 'fz-horloge-autonome';
         inputMs.type = 'number';
         inputMs.step = '50';
         inputMs.value = String(lireOffsetMs());
+        inputMs.className = 'fz-champ';
         inputMs.style.cssText = [
-            'width:64px',
-            'padding:1px 4px',
-            'border:1px solid #A8945A',
-            'border-radius:8px',
-            'background:#EFE3B8',
-            'color:#000',
-            'font:11px Verdana,Tahoma,sans-serif',
+            'width:70px',
+            'padding:3px 5px',
+            'font:12px Arial,sans-serif',
             'text-align:right'
         ].join(';');
 
         ligneMs.append(labelMs, inputMs);
 
         const ligneRapide = document.createElement('div');
-        ligneRapide.style.cssText = 'display:flex;align-items:center;gap:4px;margin-bottom:6px;';
+        ligneRapide.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:6px;';
 
         const btnMoins = document.createElement('button');
         btnMoins.type = 'button';
+        btnMoins.className = 'fz-bouton';
         btnMoins.textContent = `-${PAS_MS}`;
         btnMoins.style.cssText = btnMiniStyle;
 
         const btnPlus = document.createElement('button');
         btnPlus.type = 'button';
+        btnPlus.className = 'fz-bouton';
         btnPlus.textContent = `+${PAS_MS}`;
         btnPlus.style.cssText = btnMiniStyle;
 
         const btnZero = document.createElement('button');
         btnZero.type = 'button';
+        btnZero.className = 'fz-bouton';
         btnZero.textContent = '0 ms';
         btnZero.style.cssText = btnMiniStyle;
 
         ligneRapide.append(btnMoins, btnPlus, btnZero);
 
         const ligneMasquer = document.createElement('label');
-        ligneMasquer.style.cssText = 'display:flex;align-items:center;gap:5px;cursor:pointer;font-size:11px;';
+        ligneMasquer.style.cssText = 'display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;';
 
         const chkMasquer = document.createElement('input');
         chkMasquer.type = 'checkbox';
@@ -10304,7 +10579,7 @@ const WIDGET_ID = 'fz-horloge-autonome';
         txtMasquer.textContent = 'Masquer l’horloge';
 
         ligneMasquer.append(chkMasquer, txtMasquer);
-        pop.append(ligneMs, ligneRapide, ligneMasquer);
+        pop.append(titrePop, ligneMs, ligneRapide, ligneMasquer);
 
         function appliquerOffset(nouveauMs) {
             enregistrerOffsetMs(nouveauMs);
@@ -10486,6 +10761,11 @@ const WIDGET_ID = 'fz-horloge-autonome';
         if (pop && pop.style.display === 'block') {
             const h = wrap ? wrap.offsetHeight : 19;
             appliquerPosition(pop, pos, h + 3);
+            const rPop = pop.getBoundingClientRect();
+            if (rPop.left < 8) {
+                pop.style.right = 'auto';
+                pop.style.left = '8px';
+            }
         }
     }
 
@@ -10715,104 +10995,13 @@ class SourceDonnees {
 
 class InterfaceGraphique {
     static init() {
+        fzInjecterThemeFenetres();
         if (document.getElementById('fz-style-commun')) return;
         const style = document.createElement('style');
         style.id = 'fz-style-commun';
         style.textContent = `
-            :root {
-                --fz-fond: #E2D19A;
-                --fz-titre: #E2D19A;
-                --fz-carte: #E2D19A;
-                --fz-succes: #69a849;
-                --fz-echec: #d77959;
-                --fz-neutre: #c9b083;
-                --fz-bordure: #A8945A;
-                --fz-texte: #000;
-                --fz-texte-secondaire: #3D3418;
-                --fz-alerte: #C5130F;
-                --fz-saisie: #EFE3B8;
-                --fz-gradient-fond:
-                    #E2D19A;
-                --fz-gradient-titre:
-                    #E2D19A;
-                --fz-gradient-carte:
-                    #E2D19A;
-                --fz-gradient-bouton:
-                    #EFE3B8;
-                --fz-gradient-survol:
-                    #F7EFD2;
-                --fz-gradient-succes:
-                    #CFE0A8;
-                --fz-gradient-echec:
-                    #E3B095;
-                --fz-gradient-neutre:
-                    #D8C58A;
-                --fz-ombre-relief: none;
-                --fz-ombre-panneau: none;
-                --fz-ombre-creuse: none;
-                --fz-ombre-texte: none;
-                --fz-rayon-panneau: 8px;
-                --fz-rayon-carte: 8px;
-                --fz-rayon-bouton: 8px;
-                --fz-espacement: 8px;
-                --fz-padding: 10px;
-                --fz-police: Verdana,Tahoma,sans-serif;
-                --fz-taille-ajustement: 1px;
-                --fz-taille-11: calc(11px + var(--fz-taille-ajustement));
-                --fz-taille-12: calc(12px + var(--fz-taille-ajustement));
-                --fz-taille-13: calc(13px + var(--fz-taille-ajustement));
-                --fz-taille-14: calc(14px + var(--fz-taille-ajustement));
-                --fz-taille-15: calc(15px + var(--fz-taille-ajustement));
-                --fz-taille-16: calc(16px + var(--fz-taille-ajustement));
-                --fz-taille-18: calc(18px + var(--fz-taille-ajustement));
-                --fz-taille-texte: var(--fz-taille-14);
-            }
-            .fz-panneau,
-            .fz-panneau * { box-sizing: border-box; }
-            .fz-panneau[hidden],
-            .fz-panneau [hidden] { display: none !important; }
-            .fz-panneau { position: fixed; top: 3vh; left: 0; right: 0; margin: 0 auto; width: 92vw; max-width: 920px; height: 92vh; max-height: 92vh; z-index: 2147483646; background: var(--fz-gradient-fond); color: var(--fz-texte); border: 2px solid var(--fz-bordure); border-radius: var(--fz-rayon-panneau); box-shadow: var(--fz-ombre-panneau); display: flex; flex-direction: column; overflow: hidden; font: var(--fz-taille-texte) var(--fz-police); text-align: left; }
-            .fz-entete { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 10px 85px; }
-            .fz-version { position: absolute; left: 10px; color: var(--fz-texte-secondaire); font-size: var(--fz-taille-11); }
-            .fz-titre { background: var(--fz-gradient-titre); box-shadow: var(--fz-ombre-relief); text-shadow: var(--fz-ombre-texte); border: 1px solid var(--fz-bordure); border-radius: 8px; padding: 7px 20px; min-width: 55%; font-size: var(--fz-taille-15); font-weight: 600; text-align: center; text-transform: uppercase; }
-            .fz-corps { flex: 1 1 auto; overflow: auto; min-height: 0; padding: var(--fz-padding); }
-            .fz-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--fz-espacement); margin-bottom: 8px; }
-            .fz-panneau button.fz-bouton { background: var(--fz-gradient-bouton); box-shadow: var(--fz-ombre-relief); text-shadow: var(--fz-ombre-texte); transition: box-shadow 0.15s, transform 0.15s; color: var(--fz-texte); border:1px solid #8a784a; border-radius: var(--fz-rayon-bouton); padding: 7px 12px; font: 600 var(--fz-taille-13) var(--fz-police); cursor: pointer; }
-            .fz-panneau button.fz-bouton:hover { background: var(--fz-gradient-survol); }
-            .fz-panneau button.fz-bouton:active { box-shadow: var(--fz-ombre-creuse); transform: translateY(1px); }
-            .fz-fermer { position: absolute; right: 10px; }
-            .fz-cartes { display: grid; grid-template-columns: repeat( auto-fit, minmax(100px, 1fr) ); gap: var(--fz-espacement); margin-bottom: 10px; }
-            .fz-carte { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; background: var(--fz-gradient-carte); border: 1px solid #A8945A; box-shadow: var(--fz-ombre-relief); text-shadow: var(--fz-ombre-texte); border-radius: var(--fz-rayon-carte); text-align: center; }
-            .fz-carte strong { font-size: var(--fz-taille-16); font-weight: 600; }
-            .fz-detail { margin: 7px 0; border-radius: var(--fz-rayon-carte); overflow: hidden; box-shadow: none; }
-            .fz-detail > summary { padding: 8px 12px;  background: var(--fz-gradient-carte); border-radius: var(--fz-rayon-carte); box-shadow: none; text-shadow: var(--fz-ombre-texte); cursor: pointer; overflow-wrap: anywhere; }
-            .fz-detail[open] { box-shadow: inset 0 0 0 1px var(--fz-bordure); }
-            .fz-succes,
-            .fz-detail.fz-succes > summary { background: var(--fz-gradient-succes); }
-            .fz-echec,
-            .fz-detail.fz-echec > summary { background: var(--fz-gradient-echec); }
-            .fz-neutre,
-            .fz-detail.fz-neutre > summary { background: var(--fz-gradient-neutre); }
-            .fz-panneau textarea.fz-saisie { width: 100%; min-height: 150px; resize: vertical; background: var(--fz-saisie); color: var(--fz-texte); border: 1px solid var(--fz-bordure); border-radius: var(--fz-rayon-carte); padding: 10px; font: var(--fz-taille-13) Consolas, monospace; box-shadow: var(--fz-ombre-creuse); }
-            .fz-panneau table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: var(--fz-taille-12); }
-            .fz-panneau th,
-            .fz-panneau td { border-bottom: 1px solid var(--fz-bordure); padding: 6px; text-align: right; white-space: nowrap; }
-            .fz-panneau th:first-child,
-            .fz-panneau td:first-child { text-align: left; }
-            .fz-panneau small,
-            .fz-note { color: var(--fz-texte-secondaire); }
-            .fz-note { margin: 8px 0; }
-            .fz-alerte { color: var(--fz-alerte); }
-            .fz-interieur { padding: 10px; background: var(--fz-fond); overflow-x: auto; }
-            .fz-table-scroll { overflow-x: auto; }
             #fz-secours-analyse { position: fixed; top: 10px; right: 10px; z-index: 2147483645; background: #EFE3B8; color: #000; border: 1px solid #A8945A; border-radius: 8px; padding: 6px 10px; font: 700 12px/1.2 Verdana,Tahoma,sans-serif; cursor: pointer; box-shadow: none; }
-            @media (max-width: 650px) { .fz-panneau { top: 2vh; width: 96vw; height: 95vh; max-height: 95vh; } .fz-entete { padding: 10px 75px; } .fz-titre { width: 100%; padding: 7px; font-size: var(--fz-taille-13); } .fz-carte { padding: 6px 3px; font-size: var(--fz-taille-12); } .fz-carte strong { font-size: var(--fz-taille-14); } }
-        
-.fz-entete { background:#525543 !important; color:#D3D9B8 !important; padding-top:9px; padding-bottom:9px; }
-.fz-entete .fz-titre { background:transparent !important; border:0 !important; color:#D3D9B8 !important; font-size:16px !important; font-weight:700; text-transform:none !important; }
-.fz-entete small { color:#D3D9B8 !important; }
-.fz-panneau { box-shadow:0 10px 30px rgba(0,0,0,.35) !important; }
-`;
+        `;
         document.head.append(style);
     }
     static details(titre, resume, contenu, id = '', classes = '') {
@@ -11075,19 +11264,23 @@ class CalculLevels {
 }
 
 class Analyses {
-    static panneau = null; static onglets = null; static contenu = null; static modules = new Map(); static actif = null; static dernierContexte = null;
+    static fond = null; static panneau = null; static onglets = null; static contenu = null; static modules = new Map(); static actif = null; static dernierContexte = null;
     static init() {
         InterfaceGraphique.init();
         const style = document.createElement('style');
         style.textContent = `
-            #fz-analyses-onglets { display: flex; justify-content: center; gap: var(--fz-espacement); padding: 0 var(--fz-padding) var(--fz-padding); flex-shrink: 0; }
-            #fz-analyses-onglets button { flex: 1; }
-            #fz-analyses-onglets button.actif { background: var(--fz-gradient-titre); box-shadow: var(--fz-ombre-creuse); }
+            #fz-analyses-onglets { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--fz-espacement); padding: 0 var(--fz-padding) var(--fz-padding); flex-shrink: 0; }
+            #fz-analyses-onglets button { flex: 1 1 130px; min-width: 0; }
+            #fz-analyses-onglets button.actif { background: var(--fz-gradient-succes); color: #16220b; box-shadow: var(--fz-ombre-creuse); }
             #fz-analyses-contenu { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
             #fz-analyses-contenu > section, #fz-analyses-contenu > div { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
             #fz-analyses-version { display: block; flex-shrink: 0; width: 100%; text-align: center; font-size: 10px; line-height: 12px; margin: 2px 0 4px; padding: 0; color: var(--fz-texte-secondaire); }
         `;
         document.head.append(style);
+        this.fond = document.createElement('div');
+        this.fond.id = 'fz-analyses-fond';
+        this.fond.className = 'fz-fond';
+        this.fond.hidden = true;
         this.panneau = document.createElement('section');
         this.panneau.id = 'fz-analyses';
         this.panneau.className = 'fz-panneau';
@@ -11101,7 +11294,7 @@ class Analyses {
             <div id="fz-analyses-contenu"></div>
             <span id="fz-analyses-version">v${VERSION_SCRIPT}</span>
         `;
-        document.body.append(this.panneau);
+        document.body.append(this.fond, this.panneau);
         this.onglets = this.panneau.querySelector('#fz-analyses-onglets');
         this.contenu = this.panneau.querySelector('#fz-analyses-contenu');
         this.panneau.querySelector('#fz-analyses-fermer').onclick = () => this.fermer();
@@ -11109,8 +11302,8 @@ class Analyses {
         Boutons.ajouter('fz_boutonAnalyses', 'Analyse', () => this.ouvrir());
     }
     static enregistrer(id, libelle, ouvrir, reinitialiser = null) { this.modules.set(id, { libelle, ouvrir, reinitialiser }); const bouton = document.createElement('button'); bouton.type = 'button'; bouton.className = 'fz-bouton'; bouton.dataset.module = id; bouton.textContent = libelle; bouton.onclick = () => this.selectionner(id); this.onglets.append(bouton); }
-    static ouvrir() { const contexte = SourceDonnees.contexte(); if (this.dernierContexte !== contexte) { for (const module of this.modules.values()) module.reinitialiser?.(); this.dernierContexte = contexte; } this.panneau.hidden = false; const id = (this.modules.has(this.actif) ? this.actif : null) || (SourceDonnees.estForum && this.modules.has('tdc') ? 'tdc' : 'rc'); this.selectionner(id); }
-    static fermer() { this.panneau.hidden = true; }
+    static ouvrir() { const contexte = SourceDonnees.contexte(); if (this.dernierContexte !== contexte) { for (const module of this.modules.values()) module.reinitialiser?.(); this.dernierContexte = contexte; } this.fond.hidden = false; this.panneau.hidden = false; const id = (this.modules.has(this.actif) ? this.actif : null) || (SourceDonnees.estForum && this.modules.has('tdc') ? 'tdc' : 'rc'); this.selectionner(id); }
+    static fermer() { this.panneau.hidden = true; this.fond.hidden = true; }
     static selectionner(id) { const module = this.modules.get(id); if (!module) return; this.actif = id; for (const element of this.contenu.children) { element.hidden = true; } for (const bouton of this.onglets.children) { const actif = bouton.dataset.module === id; bouton.classList.toggle('actif', actif); bouton.setAttribute('aria-pressed', actif); } module.ouvrir(); }
 }
 
@@ -11434,32 +11627,34 @@ class AnalyseRc {
             #rc-panneau details:not([open]) > :not(summary) { display: none !important; }
             #rc-panneau #rc-resultats { min-width: 0; overflow-wrap: anywhere; }
             #rc-panneau .fz-detail { overflow: visible; }
-            #rc-panneau .fz-interieur, #rc-panneau .fz-table-scroll { overflow: visible; min-width: 0; }
+            #rc-panneau .fz-interieur { overflow: visible; min-width: 0; }
+            #rc-panneau .fz-table-scroll, #rc-panneau .rc-table-scroll { overflow-x: auto; max-width: 100%; min-width: 0; -webkit-overflow-scrolling: touch; }
             #rc-panneau th, #rc-panneau td { white-space: normal; overflow-wrap: anywhere; }
             #rc-panneau select { max-width: 100%; }
             #rc-panneau .rc-actions-bilan { flex-wrap: wrap; }
             #rc-panneau .rc-camp-att { border-left: 4px solid var(--fz-echec); }
             #rc-panneau .rc-camp-def { border-left: 4px solid var(--fz-succes); }
             #rc-panneau .rc-chiffres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--fz-espacement); }
-            #rc-panneau .rc-chiffres > div { display: flex; flex-direction: column; gap: 4px; padding: var(--fz-padding); background: var(--fz-carte); border-radius: var(--fz-rayon-carte); }
+            #rc-panneau .rc-chiffres > div { display: flex; flex-direction: column; gap: 4px; padding: var(--fz-padding); background: var(--fz-gradient-carte); border: 1px solid var(--fz-bordure-carte); border-radius: var(--fz-rayon-carte); box-shadow: var(--fz-ombre-relief); }
             #rc-panneau .rc-chiffres b { font-size: var(--fz-taille-16); }
             #rc-panneau .rc-date-auteur { margin-left: 8px; font-size: 0.85em; opacity: 0.85; }
             #rc-panneau .rc-lien-combat { color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
-            #rc-panneau .rc-interieur { padding: 10px; background: var(--fz-fond); min-width: 0; }
+            #rc-panneau .rc-interieur { padding: 10px; background: rgba(255, 244, 217, .35); min-width: 0; }
             #rc-panneau .rc-interieur > details { margin-top: 10px; }
-            #rc-panneau .rc-niveau-camp { padding: var(--fz-padding); border-radius: var(--fz-rayon-carte); background: var(--fz-carte); }
+            #rc-panneau .rc-niveau-camp { padding: var(--fz-padding); border-radius: var(--fz-rayon-carte); background: var(--fz-gradient-carte); border: 1px solid var(--fz-bordure-carte); box-shadow: var(--fz-ombre-relief); }
             #rc-panneau .rc-niveau-camp h4 { margin: 0 0 6px; color: var(--fz-texte); font-size: var(--fz-taille-14); }
             #rc-panneau .rc-niveau-camp p { margin: 4px 0; }
             #rc-panneau .rc-niveau-compatible { color: #176b32; font-weight: 700; }
             #rc-panneau .rc-stat-max { font-weight: 700; }
             #rc-panneau #rc-parametres { min-width: 36px; font-size: 18px; }
-            #rc-panneau dialog { color: var(--fz-texte); background: var(--fz-fond); border: 1px solid var(--fz-texte-secondaire); border-radius: 8px; padding: 16px; max-width: min(520px, 85vw); max-height: 85vh; overflow: auto; }
-            #rc-panneau dialog::backdrop { background: rgba(0,0,0,.55); }
+            #rc-panneau dialog { color: var(--fz-texte); background: var(--fz-gradient-fond); border: 2px solid var(--fz-bordure); border-radius: var(--fz-rayon-panneau); box-shadow: var(--fz-ombre-panneau); padding: 16px; max-width: min(520px, 92vw); max-height: 85vh; max-height: 85dvh; overflow: auto; font: var(--fz-taille-texte) var(--fz-police); }
+            #rc-panneau dialog h3 { margin: 0 0 10px; padding: 6px 14px; background: var(--fz-gradient-titre); border: 1px solid var(--fz-bordure); border-radius: 30px; text-align: center; text-transform: uppercase; font-size: var(--fz-taille-14); box-shadow: var(--fz-ombre-relief); }
+            #rc-panneau dialog::backdrop { background: rgba(0,0,0,.45); }
             #rc-panneau dialog p { white-space: normal; margin: 6px 0; }
-            #rc-panneau dialog input { width: 90px; padding: 5px; }
+            #rc-panneau dialog input { width: 90px; padding: 5px 8px; }
             #rc-panneau dialog .fz-actions { margin-top: 10px; }
             #rc-panneau .rc-niveaux { display: flex; flex-direction: column; gap: var(--fz-espacement); margin: 10px 0; }
-            #rc-panneau .rc-synthese-cible { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; padding: var(--fz-padding); background: var(--fz-carte); border-radius: var(--fz-rayon-carte); font-size: var(--fz-taille-14); }
+            #rc-panneau .rc-synthese-cible { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; padding: var(--fz-padding); background: var(--fz-gradient-carte); border: 1px solid var(--fz-bordure-carte); border-radius: var(--fz-rayon-carte); box-shadow: var(--fz-ombre-relief); font-size: var(--fz-taille-14); }
             #rc-panneau #rc-actions-resultats { margin-top: 12px; margin-bottom: 0; }
             #rc-panneau #rc-copier-bilan { flex-shrink: 0; }
             @media (max-width: 800px) {
@@ -11640,8 +11835,8 @@ class BilanTdC {
             #tdc-panel .tdc-internes { text-align: center; font-size: var(--fz-taille-12); color: var(--fz-texte-secondaire); }
             #tdc-panel .tdc-scroll { overflow-x: auto; }
             #tdc-panel .tdc-exclusion { text-align: center; font-style: italic; }
-            #tdc-panel .tdc-summary-copy { min-height: 28px; }
-            #tdc-panel .tdc-copy-detail { float: right; padding: 3px 8px; margin-left: 10px; font-size: var(--fz-taille-12); }
+            #tdc-panel .tdc-summary-copy { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-height: 28px; }
+            #tdc-panel .tdc-copy-detail { padding: 3px 8px; min-height: 26px; font-size: var(--fz-taille-12); }
             #tdc-panel table { font-variant-numeric: tabular-nums; }
             #tdc-panel th,
             #tdc-panel td { background: none; color: inherit; }
@@ -11654,9 +11849,9 @@ class BilanTdC {
             #tdc-panel .tdc-note,
             #tdc-panel .tdc-muted { font-size: var(--fz-taille-12); color: var(--fz-texte-secondaire); }
             #tdc-panel .tdc-note.warn { color: var(--fz-alerte); }
-            #tdc-panel .tdc-phrase { font-weight: 700; font-size: var(--fz-taille-14); text-align: center; padding: var(--fz-padding); background: var(--fz-gradient-carte); border-radius: var(--fz-rayon-carte); box-shadow: var(--fz-ombre-relief); }
+            #tdc-panel .tdc-phrase { font-weight: 700; font-size: var(--fz-taille-14); text-align: center; padding: var(--fz-padding); background: var(--fz-gradient-carte); border: 1px solid var(--fz-bordure-carte); border-radius: var(--fz-rayon-carte); box-shadow: var(--fz-ombre-relief); }
             #tdc-panel .tdc-sub { font-size: var(--fz-taille-11); color: var(--fz-texte-secondaire); font-weight: 400; }
-            #tdc-panel .tdc-interieur { padding: var(--fz-padding); background: var(--fz-fond); overflow-x: auto; }
+            #tdc-panel .tdc-interieur { padding: var(--fz-padding); background: rgba(255, 244, 217, .35); overflow-x: auto; }
             #tdc-panel .fz-detail { margin: 0; flex-shrink: 0; }
             #tdc-panel select { font: inherit; font-size: var(--fz-taille-13); margin-left: 5px; padding: 5px 8px; background: var(--fz-saisie); color: var(--fz-texte); border: 1px solid var(--fz-bordure); border-radius: var(--fz-rayon-bouton); box-shadow: var(--fz-ombre-creuse); }
             #tdc-panel input[type="checkbox"] { accent-color: var(--fz-succes); }
@@ -12037,100 +12232,83 @@ lancer('MENU', function () {
   }
 
   const CSS = `
-    :host { all: initial; }
-    * { box-sizing: border-box; }
-    [hidden] { display: none !important; }
-    .fond { position: fixed; inset: 0; z-index: 2147483645; background: rgba(0,0,0,.35); }
+    ${fzCssFenetres({ shadow: true })}
     .panneau {
-      position: fixed; top: 4vh; left: 0; right: 0; margin: 0 auto; width: 92vw; max-width: 520px; max-height: 88vh;
-      z-index: 2147483646; display: flex; flex-direction: column; overflow: hidden;
-      background: #E2D19A;
-      color: #000; border: 2px solid #A8945A; border-radius: 8px; box-shadow: none;
-      font: 15px Verdana,Tahoma,sans-serif; text-align: left;
+      top: 2vh; max-width: 620px; height: auto;
+      max-height: 94vh; max-height: 94dvh;
+      font: 15px Arial, sans-serif;
     }
-    .entete { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 10px 85px; }
-    .titre {
-      background: #E2D19A; border: 1px solid #A8945A; border-radius: 8px;
-      padding: 7px 20px; min-width: 55%; font-size: 15px; font-weight: 600; text-align: center; text-transform: uppercase;
-      box-shadow: none;
+    .corps { padding: 8px; }
+    .bloc {
+      padding: 6px 10px; margin: 0 0 6px; border-radius: 10px;
+      background: #d3ac65; border-left: 4px solid #69a849;
+      font-size: 13px; line-height: 1.4;
     }
-    .bouton {
-      background: #EFE3B8; color: #000; border:1px solid #8a784a; border-radius: 8px;
-      padding: 7px 12px; font: 600 13px Verdana,Tahoma,sans-serif; cursor: pointer;
-      box-shadow: none;
-    }
-    .bouton:active { transform: translateY(1px); }
-    .bouton[disabled] { opacity: .6; }
-    .fermer { position: absolute; right: 10px; }
-    .corps { overflow: auto; min-height: 0; padding: 10px; }
-    .bloc { padding: 10px; margin: 0 0 10px; border-radius: 8px; background: #E2D19A; border-left: 4px solid #69a849; line-height: 1.6; }
+    .bloc .actions { margin: 4px 0 0; }
+    .bloc .bouton { padding: 4px 10px; min-height: 28px; font-size: 12px; }
+    .groupe { grid-column: 1 / -1; margin: 6px 0 0; font-size: 14px; border-bottom: 1px solid #88602c; }
+    #liste { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
     .module {
-      display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border-radius: 8px;
-      background: #E2D19A; border: 1px solid #A8945A; box-shadow: none;
+      display: flex; align-items: center; gap: 6px; padding: 8px; margin: 0; border-radius: 10px;
+      background: linear-gradient(150deg, #f3dba3, #d3ac65); border: 1px solid #b89a5e;
+      box-shadow: inset 0 1px 2px #ffffff90; min-width: 0;
     }
-    .icone { flex: none; width: 34px; text-align: center; font-size: 26px; line-height: 1; }
-    .texte { flex: 1; min-width: 0; }
+    .module.ouvert { background: #fff4d9; border: 2px solid #38240e; }
+    .module.ouvert small { display: block; margin-top: 3px; font-size: 13px; color: #38240e; }
+    .module.ouvert .info { color: #fff4d9; background: #38240e; border-radius: 6px; }
+    .icone { flex: none; width: 24px; text-align: center; font-size: 19px; line-height: 1; }
+    .texte { flex: 1; min-width: 0; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
     .texte b { display: block; }
-    .texte small { color: #3D3418; }
+    .texte small { display: none; color: #725d34; line-height: 1.25; }
+    .info { flex: none; padding: 2px 4px; border: 0; background: none; color: #725d34; font-size: 19px; line-height: 1; cursor: pointer; }
     .interrupteur {
-      -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 46px; height: 26px; margin: 0;
-      border-radius: 8px; border: 1px solid #A8945A; cursor: pointer;
-      background: #D8C58A;
+      -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 36px; height: 20px; margin: 0;
+      border-radius: 13px; border: 1px solid #88602c; cursor: pointer;
+      background: linear-gradient(180deg, #e5d0a6, #c9b083, #ad9366);
     }
     .interrupteur::after {
-      content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
-      background: #EFE3B8; border: 1px solid #A8945A; transition: left .15s;
+      content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+      background: #fff4d9; border: 1px solid #88602c; transition: left .15s;
     }
-    .interrupteur:checked { background: #CFE0A8; }
-    .interrupteur:checked::after { left: 22px; }
-    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0 2px; }
-    .statut, .note { color: #3D3418; font-size: 13px; }
-    .note { margin: 8px 0; }
-    .alerte { color: #C5130F; }
-    .bloc { padding: 6px 10px; font-size: 13px; line-height: 1.4; }
-    .bloc .actions { margin: 4px 0 0; }
-    .bloc .bouton { padding: 4px 10px; font-size: 12px; }
-    .groupe { grid-column: 1 / -1; margin: 6px 0 0; font-size: 13px; border-bottom: 1px solid #A8945A; }
-    #liste { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-    .module { padding: 5px 6px; margin: 0; gap: 5px; }
-    .texte small { display: block; font-size: 12px; line-height: 1.25; }
-    .interrupteur { width: 36px; height: 20px; }
-    .interrupteur::after { width: 14px; height: 14px; }
+    .interrupteur:checked { background: linear-gradient(180deg, #a5d17c, #69a849 48%, #488333); }
     .interrupteur:checked::after { left: 18px; }
-    .icone { width: 20px; font-size: 16px; }
-    .texte { font-size: 14px; line-height: 1.25; }
-    .panneau { top: 2vh; max-height: 96vh; max-width: 620px; }
-    .entete { padding: 8px 85px; }
-    .titre { padding: 6px 16px; font-size: 15px; }
-    .corps { padding: 8px; }
-    .bloc { padding: 5px 10px; margin: 0 0 6px; font-size: 13px; }
-    .bloc .bouton { padding: 4px 10px; }
-    .bloc .actions { margin: 3px 0 0; }
-    .statut:empty { display: none; }
-    .texte small { display: none; }
-    .texte { font-size: 15px; }
-    .module.ouvert { background: #EFE3B8; border: 2px solid #000; }
-    .module.ouvert small { display: block; margin-top: 3px; font-size: 13px; color: #000; }
-    .module.ouvert .info { color: #EFE3B8; background: #000; border-radius: 8px; }
-    .icone { width: 24px; font-size: 19px; }
-    .module { padding: 8px; }
-    #liste { gap: 5px; }
-    .groupe { margin: 6px 0 0; font-size: 14px; }
-    .note { margin: 6px 0; font-size: 13px; }
-    .info { flex: none; padding: 2px 4px; border: 0; background: none; color: #3D3418; font-size: 19px; line-height: 1; cursor: pointer; }
-    .actions { margin: 4px 0 0; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 6px 0 2px; }
+    .bouton {
+      background: var(--fz-gradient-bouton); color: var(--fz-texte); border: 1px solid var(--fz-bordure);
+      border-radius: var(--fz-rayon-bouton); padding: 7px 12px; min-height: 32px;
+      font: 600 var(--fz-taille-13) var(--fz-police); cursor: pointer;
+      box-shadow: var(--fz-ombre-relief); text-shadow: var(--fz-ombre-texte);
+      transition: box-shadow 0.15s, transform 0.15s, background 0.15s;
+    }
+    .bouton:hover { background: var(--fz-gradient-survol); }
+    .bouton:active { box-shadow: var(--fz-ombre-creuse); transform: translateY(1px); }
+    .bouton[disabled] { opacity: .6; cursor: default; }
     .actions .bouton { padding: 6px 12px; font-size: 13px; }
-  
-.entete { background:#525543 !important; color:#D3D9B8 !important; padding-top:9px; padding-bottom:9px; }
-.entete .titre { background:transparent !important; border:0 !important; color:#D3D9B8 !important; font-size:16px !important; font-weight:700; text-transform:none !important; }
-.entete small { color:#D3D9B8 !important; }
-.fz-panneau { box-shadow:0 10px 30px rgba(0,0,0,.35) !important; }
-`;
+    .statut, .note { color: #725d34; font-size: 13px; }
+    .statut:empty { display: none; }
+    .note { margin: 6px 0; }
+    .alerte { color: #a32d46; }
+    @media (max-width: 650px) {
+      .panneau {
+        top: 6px;
+        width: calc(100vw - 12px);
+        max-width: calc(100vw - 12px);
+        max-height: calc(100vh - 12px);
+        max-height: calc(100dvh - 12px);
+      }
+      #liste { grid-template-columns: 1fr; }
+      .module { padding: 9px 10px; }
+      .interrupteur { width: 42px; height: 24px; }
+      .interrupteur::after { width: 18px; height: 18px; }
+      .interrupteur:checked::after { left: 20px; }
+      .credit { display: none; }
+    }
+  `;
   const HTML = `
-    <div class="fond" id="fond"></div>
-    <section class="panneau">
-      <div class="entete"><small style="position:absolute;left:10px;max-width:70px;font-size:10px;line-height:1.2;font-style:italic;color:#3D3418">by Darkfourmis</small><strong class="titre">Boîte à outils</strong><button type="button" class="bouton fermer" id="fermer">Fermer</button></div>
-      <div class="corps">
+    <div class="fz-fond fond" id="fond"></div>
+    <section class="fz-panneau panneau">
+      <div class="fz-entete entete"><small class="credit" style="position:absolute;left:10px;max-width:70px;font-size:10px;line-height:1.2;font-style:italic;color:#725d34">by Darkfourmis</small><strong class="fz-titre titre">Boîte à outils</strong><button type="button" class="fz-bouton bouton fz-fermer fermer" id="fermer">Fermer</button></div>
+      <div class="fz-corps corps">
         <div class="bloc">
           <div>Version <b id="vc"></b> <small class="statut" id="dc"></small> · GitHub <b id="vd">?</b> <small class="statut" id="dd"></small></div>
           <div class="statut" id="statut"></div>
@@ -12283,12 +12461,14 @@ lancer('MENU', function () {
 
   // Guide intégré, affiché en plein écran par-dessus le jeu.
   function ouvrirAide() {
+    fzInjecterThemeFenetres();
     const boite = document.createElement('div');
-    boite.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#efeee5;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)';
+    boite.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:radial-gradient(ellipse at top,#ead4a0,transparent 80%),linear-gradient(145deg,#dfc28a,#bc9455);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)';
     const retour = document.createElement('button');
     retour.type = 'button';
+    retour.className = 'fz-bouton';
     retour.textContent = '✕ Fermer l’aide';
-    retour.style.cssText = 'flex:none;margin:8px 12px;padding:14px;font:bold 17px Verdana,Tahoma,sans-serif;background:#b3261e;color:#fff;border:2px solid #fff;border-radius:8px;box-shadow:none;cursor:pointer';
+    retour.style.cssText = 'flex:none;margin:8px 12px;padding:12px 16px;font:700 16px Arial,sans-serif;background:linear-gradient(180deg,#edaa8b,#d77959 48%,#b9573d);color:#2b0d06;border:1px solid #88602c;border-radius:12px;box-shadow:inset 0 1px 2px #ffffff90,0 3px 6px rgba(0,0,0,.35);cursor:pointer';
     retour.onclick = () => boite.remove();
     const cadre = document.createElement('iframe');
     cadre.style.cssText = 'flex:1;width:100%;border:0';
