@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.25.0
+// @version      1.27.2
 // @author       Darkfourmis
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions, arrivées, chasse, armée, tableau de bord et horloge réglable pilotés depuis le menu Outils.
 // @match        *://*.fourmizzz.fr/*
@@ -11,7 +11,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.25.0)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.27.2)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -33,6 +33,7 @@
    MODULE 8 · TRACEUR            Mouvements, vacances/bannis et suivi d'alliance (menu Communauté > Traceur).
    MODULE PROFILER               Habitudes d'un joueur et texte de guerre (onglet du Traceur, bouton sur le forum).
    MODULE TABLEAU-BORD           Ponte, construction, recherche, chasse, attaques, convois (boîte « Compte + ») + horloge réglable sous le bandeau.
+   MODULE SCANNER                Scanner de style (Développement) : relevé des pages, résumé et charte « Outil SFNL ».
    MODULE REPLIER-COLONIES       Profil d'un joueur (Membre.php) : liste des colonies repliée derrière un bouton.
    MODULE 9 · PONTE              Sous le bandeau : décompte à moins de 48 h, puis « Pontes finies ».
                                  Heure de fin relevée à chaque passage sur la page de la Reine.
@@ -62,10 +63,11 @@ const MODULES = [
     {nom: "EXPORT-ARMEE", icone: "📤", titre: "Exporter armée", aide: "Texte à copier", ou: "Page Armée, bouton « Exporter armée »"},
     {nom: "TRACEUR", icone: "🔎", titre: "Traceur", aide: "Mouvements, vacances, bannis, alliances", ou: "Menu Communauté → Traceur"},
     {nom: "PROFILER", icone: "🕵️", titre: "Profiler", aide: "Habitudes d’un joueur et texte de guerre", ou: "Menu Communauté → Traceur, onglet Profiler"},
-    {nom: "TABLEAU-BORD", icone: "🗂️", titre: "Tableau de bord + horloge", aide: "Activités en cours et heure HH:MM:SS réglable", ou: "Boîte « Compte + » et sous le bandeau (horloge : entrée « Horloge » du menu Fourmilière)"},
+    {nom: "TABLEAU-BORD", icone: "🗂️", titre: "Tableau de bord + horloge", aide: "Activités en cours et heure HH:MM:SS réglable (décalage, taille)", ou: "Boîte « Compte + » et sous le bandeau (horloge : entrée « Horloge » du menu Fourmilière)"},
     {nom: "PONTE", icone: "🥚", titre: "Pontes", aide: "Alerte de fin. Ponte selon une durée.", ou: "Sous le bandeau et page de la Reine"},
     {nom: "AUTO-OUVRIERES", icone: "🐜", titre: "Validation auto des ouvrières", aide: "Valide la répartition pour toi", ou: "Automatique, page Ressources"},
     {nom: "INSPECTEUR", icone: "🧰", titre: "Inspecteur de page", aide: "Copie les infos d’une page", ou: "En bas à gauche de l’écran"},
+    {nom: "SCANNER", icone: "🎨", titre: "Scanner de style", aide: "Relève les styles des pages, résumé et charte graphique", ou: "Bouton 🎨 en bas à droite de l’écran"},
     {nom: "REPLIER-COLONIES", icone: "📦", titre: "Replier les colonies", aide: "Cache la liste des colonies derrière un bouton", ou: "Profil d’un joueur (page Membre)"},
     {nom: "CHASSEURS", icone: "🎯", titre: "Chasseurs", aide: "File de chasse, stats armée, synchro/flood et multiflood", ou: "Menu Alliance → Chasseurs, Armée, Attaquer"},
 ];
@@ -76,6 +78,7 @@ function lireDesactives() {
     if (!d || typeof d !== "object") d = {};
     if (!("AUTO-OUVRIERES" in d)) d["AUTO-OUVRIERES"] = true; // coupée par défaut
     if (!("INSPECTEUR" in d)) d["INSPECTEUR"] = true;
+    if (!("SCANNER" in d)) d["SCANNER"] = true;
     return d;
 }
 // Partagé entre Traceur et Profiler.
@@ -450,6 +453,101 @@ function fzInjecterThemeFenetres() {
     style.id = 'fz-theme-fenetres-commun';
     style.textContent = fzCssFenetres({ shadow: false });
     (document.head || document.documentElement).appendChild(style);
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   BANDEAU — fermeture fiable des sous-menus (Fourmilière, Communauté, Alliance…)
+   Le jeu gère l'ouverture/fermeture de ses menus ; nos entrées (Outils, Horloge, Traceur)
+   bloquent le clic avant lui. On referme donc nous-mêmes : d'abord en simulant le clic
+   de l'utilisateur sur l'onglet, puis, si le menu est toujours ouvert, en le masquant
+   jusqu'au prochain clic dans le bandeau.
+   ════════════════════════════════════════════════════════════════════════════ */
+(function () {
+    const EST_SOUS_MENU = /^menu[A-Z]/;
+    const NOS_ENTREES = '#boutonBoiteOutils, #fz-horloge-menu, #entreeEspionnage, [data-fz-entree]';
+    let synthetique = false, dernierOnglet = null;
+
+    const dansSousMenu = (el) => { for (let n = el; n && n !== document.body; n = n.parentElement) if (EST_SOUS_MENU.test(n.id || '')) return true; return false; };
+    const visible = (el) => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden'; };
+    const ouverts = () => [...document.querySelectorAll('ul[id^="menu"], div[id^="menu"]')].filter((m) => EST_SOUS_MENU.test(m.id) && visible(m));
+    const cliquable = (a) => !!a && a.isConnected && /^(#|javascript:)/i.test(a.getAttribute('href') || '#');
+    function cliquerSynth(a) { synthetique = true; try { a.click(); } finally { synthetique = false; } }
+
+    function forcer(m) {
+        m.dataset.fzMasque = '1';
+        m.dataset.fzDisp = m.style.getPropertyValue('display');
+        m.style.setProperty('display', 'none', 'important');
+    }
+    function liberer() {
+        for (const m of document.querySelectorAll('[data-fz-masque]')) {
+            if (m.style.getPropertyPriority('display') === 'important') {
+                const avant = m.dataset.fzDisp;
+                if (avant) m.style.setProperty('display', avant); else m.style.removeProperty('display');
+            }
+            delete m.dataset.fzMasque; delete m.dataset.fzDisp;
+        }
+    }
+    function fermerSousMenus() {
+        setTimeout(() => {
+            if (!ouverts().length) return;
+            if (cliquable(dernierOnglet)) cliquerSynth(dernierOnglet);
+            setTimeout(() => { for (const m of ouverts()) forcer(m); }, 450);
+        }, 60);
+    }
+
+    document.addEventListener('click', (e) => {
+        if (synthetique) return;
+        const t = e.target;
+        if (!t || !t.closest) return;
+        const dansBandeau = !!t.closest('#menu_horizontal'), dansSous = dansSousMenu(t);
+        if ((dansBandeau || dansSous) && !t.closest(NOS_ENTREES)) {
+            const avaitMasque = !!document.querySelector('[data-fz-masque]');
+            liberer(); // le jeu traite ce clic lui-même
+            if (dansBandeau && !dansSous) {
+                const a = t.closest('a');
+                if (a) {
+                    dernierOnglet = a;
+                    // Si on avait masqué le menu, le jeu le croit ouvert : son clic l'a refermé, on le rouvre.
+                    if (avaitMasque && cliquable(a)) setTimeout(() => { if (!ouverts().length) cliquerSynth(a); }, 150);
+                }
+            }
+            return;
+        }
+        fermerSousMenus(); // clic ailleurs, ou sur l'une de nos entrées
+    }, true);
+    // Menus au survol (souris) : on rend la main au jeu dès que le pointeur revient sur le bandeau.
+    document.addEventListener('pointerover', (e) => {
+        if (e.pointerType === 'mouse' && e.target.closest && e.target.closest('#menu_horizontal') && document.querySelector('[data-fz-masque]')) liberer();
+    }, true);
+})();
+
+// Couleur d'une icône ajoutée au menu = couleur moyenne de l'icône du bouton voisin (repli : couleur du texte).
+function fzCouleurSprite(modele, cible) {
+    function appliquer(c) { if (c) cible.style.setProperty('background', c, 'important'); }
+    function repli() { appliquer(getComputedStyle(modele).color); }
+    try {
+        const sp = modele.querySelector('span'), cs = getComputedStyle(sp || modele);
+        const m = cs.backgroundImage.match(/url\(["']?(.+?)["']?\)/);
+        if (!m) return repli();
+        const img = new Image();
+        img.onload = function () {
+            try {
+                let w = Math.max(1, Math.round(sp ? sp.offsetWidth : 0)), h = Math.max(1, Math.round(sp ? sp.offsetHeight : 0));
+                const pos = cs.backgroundPosition.split(' ').map(parseFloat);
+                let ox = isNaN(pos[0]) ? 0 : pos[0], oy = isNaN(pos[1]) ? 0 : pos[1];
+                if (w < 4 || h < 4 || w > img.width || h > img.height) { w = img.width; h = img.height; ox = 0; oy = 0; }
+                const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+                const cx = cv.getContext('2d'); cx.drawImage(img, ox, oy);
+                const d = cx.getImageData(0, 0, w, h).data;
+                let r = 0, g = 0, b = 0, n = 0;
+                for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+                if (!n) return repli();
+                appliquer('rgb(' + Math.round(r / n) + ',' + Math.round(g / n) + ',' + Math.round(b / n) + ')');
+            } catch (e) { repli(); }
+        };
+        img.onerror = repli;
+        img.src = m[1];
+    } catch (e) { repli(); }
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -1743,26 +1841,48 @@ lancer('SUJETS-MEMBRES', function () {
     location.reload();
   }
 
+  const STYLE_FORUM =
+    'border:solid;border-width:1px;padding:3px;margin-left:5px;margin-right:5px;float:right;cursor:pointer;font-size:11px;line-height:18px;';
+  const STYLE_SECOURS =
+    'position:fixed;top:60px;right:15px;z-index:999999;padding:6px;background:#fff;' +
+    'border:2px solid #333;border-radius:8px;cursor:pointer;';
+
   function addButton() {
-    if (document.getElementById('fzz-sujets-btn')) return;
     if (!findNewTopicBtn()) return;
-
-    const btn = document.createElement('span');
-    btn.id = 'fzz-sujets-btn';
-    btn.className = 'categorie_forum';
-    btn.title = "Créer un sujet par membre de l'alliance";
-    btn.innerHTML = ICON_HTML;
-    btn.onclick = () => run(btn);
-
     const bubble = document.querySelector('[onclick*="marquerCommeLu"][class*="categorie_forum"]');
+
+    let btn = document.getElementById('fzz-sujets-btn');
+    if (!btn) {
+      btn = document.createElement('span');
+      btn.id = 'fzz-sujets-btn';
+      btn.className = 'categorie_forum';
+      btn.title = "Créer un sujet par membre de l'alliance";
+      btn.innerHTML = ICON_HTML;
+      btn.onclick = () => run(btn);
+    }
+
     if (bubble && bubble.parentElement) {
-      btn.style.cssText =
-        'border:solid;border-width:1px;padding:3px;margin-left:5px;margin-right:5px;float:right;cursor:pointer;font-size:11px;line-height:18px;';
-      bubble.insertAdjacentElement('afterend', btn);
-    } else {
-      btn.style.cssText =
-        'position:fixed;top:60px;right:15px;z-index:999999;padding:6px;background:#fff;' +
-        'border:2px solid #333;border-radius:8px;cursor:pointer;';
+      // Le bouton a pu être créé en secours (bulle pas encore affichée) : on le remet à sa place.
+      if (btn.dataset.mode !== 'forum' || bubble.nextElementSibling !== btn) {
+        btn.style.cssText = STYLE_FORUM;
+        btn.dataset.mode = 'forum';
+        bubble.insertAdjacentElement('afterend', btn);
+      }
+      // Même encombrement que les boutons voisins (leur taille peut varier selon l'écran).
+      if (!btn.dataset.busy) {
+        const r = bubble.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          btn.style.boxSizing = 'border-box';
+          btn.style.display = 'inline-flex';
+          btn.style.alignItems = 'center';
+          btn.style.justifyContent = 'center';
+          btn.style.width = Math.round(r.width) + 'px';
+          btn.style.height = Math.round(r.height) + 'px';
+        }
+      }
+    } else if (btn.dataset.mode !== 'secours' && !btn.isConnected) {
+      btn.style.cssText = STYLE_SECOURS;
+      btn.dataset.mode = 'secours';
       document.body.appendChild(btn);
     }
   }
@@ -4173,6 +4293,586 @@ lancer('INSPECTEUR', function () {
 }); // fin MODULE INSPECTEUR
 
 /* ══════════════════════════════════════════════════════════════════════
+   MODULE SCANNER — Scanner de style (relevé des pages, résumé et charte « Outil SFNL »)
+   ══════════════════════════════════════════════════════════════════════ */
+lancer('SCANNER', function () {
+  'use strict';
+  if (window.top !== window.self) return;
+
+  const STORAGE_KEY = 'SFNL_THEME_AND_BLOCKS_V1';
+  const TARGET_PAGES = ['/alliance.php', '/Membre.php', '/Armee.php'];
+  const pageKey = new URL(location.href).pathname;
+
+  const PROPS = [
+    'display', 'position', 'zIndex', 'boxSizing', 'opacity',
+    'width', 'minWidth', 'maxWidth', 'height', 'minHeight', 'maxHeight',
+    'marginTop', 'marginRight', 'marginBottom', 'marginLeft',
+    'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+    'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+    'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle',
+    'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor',
+    'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius',
+    'boxShadow', 'outline', 'backgroundColor', 'backgroundImage',
+    'color', 'fontFamily', 'fontSize', 'fontWeight', 'lineHeight',
+    'gap', 'rowGap', 'columnGap'
+  ];
+
+  const isSfnlUi = (el) => Boolean(el && el.closest && el.closest('#sfnl-style-panel, #sfnl-toggle'));
+
+  const isTransparent = (bg) =>
+    !bg || bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)' || bg === 'rgb(0, 0, 0)';
+
+  const getSelector = (el) => {
+    if (el.id) return `#${el.id}`;
+    const cls = [...el.classList].filter((c) => c && !c.startsWith('sfnl-')).slice(0, 3);
+    return el.tagName.toLowerCase() + (cls.length ? '.' + cls.join('.') : '');
+  };
+
+  const pick = (sel, props) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const s = getComputedStyle(el);
+    return Object.fromEntries(props.map((p) => [p, s[p]]));
+  };
+
+  const getRealBg = (el) => {
+    let cur = el;
+    while (cur && cur !== document.documentElement) {
+      const s = getComputedStyle(cur);
+      if (
+        (s.backgroundColor && !isTransparent(s.backgroundColor)) ||
+        (s.backgroundImage && s.backgroundImage !== 'none')
+      ) {
+        return {
+          from: cur.tagName.toLowerCase() + (cur.id ? '#' + cur.id : ''),
+          backgroundColor: s.backgroundColor,
+          backgroundImage: s.backgroundImage
+        };
+      }
+      cur = cur.parentElement;
+    }
+    return { from: 'none', backgroundColor: 'rgba(0, 0, 0, 0)', backgroundImage: 'none' };
+  };
+
+  const extractCssVars = () => {
+    const cssVars = {};
+    for (const target of [document.documentElement, document.body]) {
+      if (!target) continue;
+      const s = getComputedStyle(target);
+      for (const prop of s) {
+        if (prop.startsWith('--')) cssVars[prop] = s.getPropertyValue(prop).trim();
+      }
+    }
+    return cssVars;
+  };
+
+  const extractThemeSummary = () => {
+    const bodyStyle = getComputedStyle(document.body);
+    return {
+      title: document.title,
+      cssVars: extractCssVars(),
+      body: {
+        fontFamily: bodyStyle.fontFamily,
+        fontSize: bodyStyle.fontSize,
+        color: bodyStyle.color,
+        effectiveBg: getRealBg(document.body)
+      },
+      elements: {
+        h2: pick('h2', ['fontFamily', 'fontSize', 'fontWeight', 'color', 'marginTop', 'marginBottom', 'paddingTop', 'paddingBottom']),
+        h3: pick('h3', ['fontFamily', 'fontSize', 'fontWeight', 'color', 'marginTop', 'marginBottom', 'paddingTop', 'paddingBottom']),
+        a: pick('a', ['color', 'fontWeight']),
+        button: pick('button, input[type="submit"], input[type="button"]', [
+          'fontFamily', 'fontSize', 'color', 'backgroundColor', 'borderColor', 'borderRadius', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'
+        ]),
+        table: pick('table', ['fontFamily', 'fontSize', 'color', 'backgroundColor', 'borderColor', 'width', 'marginTop', 'marginBottom']),
+        th: pick('th', ['fontFamily', 'fontSize', 'fontWeight', 'color', 'backgroundColor', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderColor']),
+        td: pick('td', ['fontFamily', 'fontSize', 'color', 'backgroundColor', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderColor'])
+      }
+    };
+  };
+
+  const extractDetailedBlocks = () => {
+    const candidates = [...document.querySelectorAll(
+      'section, article, aside, table, fieldset, form, button, input, select, textarea, div, p, h1, h2, h3'
+    )].filter((el) => {
+      if (isSfnlUi(el)) return false;
+      const r = el.getBoundingClientRect();
+      if (r.width < 24 || r.height < 18) return false;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+
+      const hasBorder =
+        parseFloat(cs.borderTopWidth) > 0 ||
+        parseFloat(cs.borderRightWidth) > 0 ||
+        parseFloat(cs.borderBottomWidth) > 0 ||
+        parseFloat(cs.borderLeftWidth) > 0;
+
+      return (
+        !isTransparent(cs.backgroundColor) ||
+        cs.backgroundImage !== 'none' ||
+        cs.boxShadow !== 'none' ||
+        hasBorder ||
+        ['TABLE', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'H1', 'H2', 'H3'].includes(el.tagName)
+      );
+    });
+
+    const groups = new Map();
+
+    for (const el of candidates) {
+      const cs = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      const styles = {};
+      for (const p of PROPS) styles[p] = cs[p];
+
+      const geometry = {
+        rect: {
+          x: Math.round(rect.left),
+          y: Math.round(rect.top),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height)
+        },
+        margin: `${cs.marginTop} ${cs.marginRight} ${cs.marginBottom} ${cs.marginLeft}`,
+        padding: `${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`,
+        borders: {
+          top: `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`,
+          right: `${cs.borderRightWidth} ${cs.borderRightStyle} ${cs.borderRightColor}`,
+          bottom: `${cs.borderBottomWidth} ${cs.borderBottomStyle} ${cs.borderBottomColor}`,
+          left: `${cs.borderLeftWidth} ${cs.borderLeftStyle} ${cs.borderLeftColor}`
+        },
+        radius: `${cs.borderTopLeftRadius} ${cs.borderTopRightRadius} ${cs.borderBottomRightRadius} ${cs.borderBottomLeftRadius}`,
+        shadow: cs.boxShadow,
+        surface: {
+          backgroundColor: cs.backgroundColor,
+          backgroundImage: cs.backgroundImage,
+          opacity: cs.opacity,
+          zIndex: cs.zIndex
+        }
+      };
+
+      const sig = JSON.stringify({
+        tag: el.tagName,
+        bg: cs.backgroundColor,
+        b: [geometry.borders.top, geometry.borders.right, geometry.borders.bottom, geometry.borders.left],
+        r: geometry.radius,
+        s: geometry.shadow,
+        p: geometry.padding,
+        m: geometry.margin,
+        f: `${cs.fontSize}/${cs.fontWeight}`
+      });
+
+      if (!groups.has(sig)) {
+        groups.set(sig, { selector: getSelector(el), tag: el.tagName, count: 0, geometry, styles });
+      }
+      groups.get(sig).count += 1;
+    }
+
+    return {
+      totalMatchedElements: candidates.length,
+      distinctBlocks: [...groups.values()].sort((a, b) => b.count - a.count).slice(0, 50)
+    };
+  };
+
+  const scanCurrentPage = () => {
+    const blocksData = extractDetailedBlocks();
+    return {
+      url: location.href,
+      pathname: pageKey,
+      scannedAt: new Date().toISOString(),
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      theme: extractThemeSummary(),
+      ...blocksData
+    };
+  };
+
+  // Stockage : localStorage uniquement (la Boîte à outils n'utilise pas les fonctions GM_*).
+  const loadStore = () => {
+    let raw = null;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch (_) {}
+    if (!raw) return { pages: {} };
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? { pages: parsed.pages || {} } : { pages: {} };
+    } catch (_) {
+      return { pages: {} };
+    }
+  };
+
+  const saveStore = (store) => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
+  };
+
+  const topFreq = (items, limit = 3) => {
+    const freq = new Map();
+    for (const item of items) {
+      if (!item) continue;
+      freq.set(item, (freq.get(item) || 0) + 1);
+    }
+    return [...freq.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, limit)
+      .map(([val, count]) => `${val} (${count})`);
+  };
+
+  const mostFrequent = (items) => topFreq(items, 1)[0]?.replace(/\s*\(\d+\)$/, '') || null;
+
+  const buildSummaryText = (store) => {
+    const pages = Object.values(store.pages || {});
+    if (!pages.length) {
+      return 'Aucune page scannée pour le moment. Visite /alliance.php, /Membre.php ou /Armee.php.';
+    }
+
+    const allBlocks = pages.flatMap((p) => p.distinctBlocks || []);
+
+    const fonts = [
+      ...pages.map((p) => p.theme?.body?.fontFamily),
+      ...allBlocks.map((b) => b.styles?.fontFamily)
+    ];
+    const bodySizes = pages.map((p) => p.theme?.body?.fontSize);
+    const tableSizes = pages.map((p) => p.theme?.elements?.table?.fontSize);
+    const h2Colors = pages.map((p) => p.theme?.elements?.h2?.color);
+    const linkColors = pages.map((p) => p.theme?.elements?.a?.color);
+
+    const cardBgs = allBlocks
+      .map((b) => b.geometry?.surface?.backgroundColor)
+      .filter((c) => !isTransparent(c));
+    const paddings = allBlocks.map((b) => b.geometry?.padding).filter((p) => p && p !== '0px 0px 0px 0px');
+    const margins = allBlocks.map((b) => b.geometry?.margin).filter((m) => m && m !== '0px 0px 0px 0px');
+    const borders = allBlocks.flatMap((b) => {
+      const bd = b.geometry?.borders || {};
+      return [bd.top, bd.right, bd.bottom, bd.left].filter(
+        (val) => val && !val.startsWith('0px') && !val.includes('none')
+      );
+    });
+    const radii = allBlocks.map((b) => b.geometry?.radius).filter((r) => r && r !== '0px 0px 0px 0px');
+    const shadows = allBlocks.map((b) => b.geometry?.shadow).filter((s) => s && s !== 'none');
+
+    const lines = [
+      `=== RÉSUMÉ CHARTES & BLOCS - OUTIL SFNL ===`,
+      `Pages scannées (${pages.length}) : ${pages.map((p) => `${p.pathname} [${p.viewport?.width}x${p.viewport?.height}]`).join(', ')}`,
+      ``,
+      `1. TYPOGRAPHIE & COULEURS`,
+      `- Polices : ${topFreq(fonts, 2).join(' | ') || 'n/a'}`,
+      `- Tailles body / table : ${topFreq(bodySizes, 2).join(', ') || 'n/a'} / ${topFreq(tableSizes, 2).join(', ') || 'n/a'}`,
+      `- Couleurs liens / h2 : ${topFreq(linkColors, 2).join(', ') || 'n/a'} / ${topFreq(h2Colors, 2).join(', ') || 'n/a'}`,
+      ``,
+      `2. GÉOMÉTRIE, ESPACEMENTS, BORDURES & OMBRES`,
+      `- Fonds non transparents : ${topFreq(cardBgs, 3).join(' | ') || 'aucun (fonds majoritairement transparents/sprites)'}`,
+      `- Paddings fréquents : ${topFreq(paddings, 3).join(' | ') || '0px'}`,
+      `- Margins fréquentes : ${topFreq(margins, 3).join(' | ') || '0px'}`,
+      `- Bordures actives : ${topFreq(borders, 3).join(' | ') || 'aucune'}`,
+      `- Border-radius : ${topFreq(radii, 2).join(' | ') || '0px (coins droits)'}`,
+      `- Ombres (box-shadow) : ${topFreq(shadows, 2).join(' | ') || 'none'}`,
+      ``,
+      `3. DÉTAIL PAR PAGE`
+    ];
+
+    for (const p of pages) {
+      const gauche = (p.distinctBlocks || []).find((b) => b.selector === '#gauche');
+      const topSelectors = (p.distinctBlocks || [])
+        .slice(0, 5)
+        .map((b) => `${b.selector} (x${b.count}, ${b.geometry?.rect?.width}x${b.geometry?.rect?.height}, p:${b.geometry?.padding}, b:${b.geometry?.borders?.top})`)
+        .join(' ; ');
+
+      lines.push(
+        `- ${p.pathname} (${p.distinctBlocks?.length || 0} signatures, #gauche: ${gauche ? `${gauche.geometry.rect.width}px` : 'n/a'}) -> ${topSelectors || 'aucun bloc'}`
+      );
+    }
+
+    return lines.join('\n');
+  };
+
+  const buildCharterCode = (store) => {
+    const pagesList = Object.values(store.pages || {});
+    const allBlocks = pagesList.flatMap((p) => p.distinctBlocks || []);
+
+    const themeBgs = pagesList.map((p) => p.theme?.body?.effectiveBg?.backgroundColor).filter((c) => !isTransparent(c));
+    const blockBgs = allBlocks.map((b) => b.geometry?.surface?.backgroundColor).filter((c) => !isTransparent(c));
+    const borders = allBlocks.flatMap((b) => {
+      const bd = b.geometry?.borders || {};
+      return [bd.top, bd.right, bd.bottom, bd.left].filter(
+        (val) => val && !val.startsWith('0px') && !val.includes('none')
+      );
+    });
+    const radii = allBlocks.map((b) => b.geometry?.radius).filter((r) => r && r !== '0px 0px 0px 0px');
+    const shadows = allBlocks.map((b) => b.geometry?.shadow).filter((s) => s && s !== 'none');
+    const paddings = allBlocks.map((b) => b.geometry?.padding).filter((p) => p && p !== '0px 0px 0px 0px');
+    const margins = allBlocks.map((b) => b.geometry?.margin).filter((m) => m && m !== '0px 0px 0px 0px');
+    const fonts = [
+      ...pagesList.map((p) => p.theme?.body?.fontFamily).filter(Boolean),
+      ...allBlocks.map((b) => b.styles?.fontFamily).filter(Boolean)
+    ];
+    const colors = [
+      ...pagesList.map((p) => p.theme?.elements?.a?.color).filter(Boolean),
+      ...pagesList.map((p) => p.theme?.body?.color).filter(Boolean)
+    ];
+
+    const charter = {
+      name: 'Outil SFNL',
+      version: '1.3.0',
+      generatedFromPages: pagesList.map((p) => p.pathname),
+      tokens: {
+        colors: {
+          textPrimary: mostFrequent(colors) || 'rgb(211, 217, 184)',
+          surfacePage: mostFrequent(themeBgs) || '#121512',
+          surfaceCard: mostFrequent(blockBgs) || '#1b201c',
+          surfaceElevated: '#242b25',
+          borderDefault: mostFrequent(borders) || '1px solid rgba(211, 172, 101, 0.45)',
+          accent: '#d3ac65'
+        },
+        spacing: {
+          cardPadding: mostFrequent(paddings) || '10px 12px',
+          blockMargin: mostFrequent(margins) || '8px 0px',
+          gapSm: '6px',
+          gapMd: '12px',
+          gapLg: '18px'
+        },
+        geometry: {
+          radius: mostFrequent(radii) || '6px',
+          shadow: mostFrequent(shadows) || '0 4px 12px rgba(0, 0, 0, 0.35)',
+          boxSizing: 'border-box'
+        },
+        typography: {
+          fontFamily: mostFrequent(fonts) || 'Verdana, "Trebuchet MS", Tahoma, Arial, Helvetica, sans-serif',
+          fontSizeBase: mostFrequent(pagesList.map((p) => p.theme?.elements?.table?.fontSize).filter(Boolean)) || '12.8px',
+          lineHeightBase: '1.4'
+        }
+      }
+    };
+
+    const cssSnippet = `
+/* Charte Graphique Centralisée - Outil SFNL */
+.sfnl-box, .sfnl-card {
+  box-sizing: ${charter.tokens.geometry.boxSizing};
+  background: ${charter.tokens.colors.surfaceCard};
+  color: ${charter.tokens.colors.textPrimary};
+  border: ${charter.tokens.geometry.radius ? charter.tokens.colors.borderDefault : '1px solid #d3ac65'};
+  border-radius: ${charter.tokens.geometry.radius};
+  box-shadow: ${charter.tokens.geometry.shadow};
+  padding: ${charter.tokens.spacing.cardPadding};
+  margin: ${charter.tokens.spacing.blockMargin};
+  font-family: ${charter.tokens.typography.fontFamily};
+  font-size: ${charter.tokens.typography.fontSizeBase};
+  line-height: ${charter.tokens.typography.lineHeightBase};
+}
+.sfnl-title {
+  margin: 0 0 ${charter.tokens.spacing.gapSm} 0;
+  font-weight: 700;
+  color: ${charter.tokens.colors.accent};
+  border-bottom: ${charter.tokens.colors.borderDefault};
+  padding-bottom: 6px;
+}
+.sfnl-btn {
+  cursor: pointer;
+  border-radius: ${charter.tokens.geometry.radius};
+  border: ${charter.tokens.colors.borderDefault};
+  padding: 6px 10px;
+  font-family: inherit;
+}
+@media (max-width: 768px) {
+  .sfnl-box, .sfnl-card {
+    padding: 10px;
+    border-radius: 4px;
+  }
+}`.trim();
+
+    return `window.SFNL_CHARTE = ${JSON.stringify(charter, null, 2)};\n\nwindow.SFNL_CHARTE_CSS = \`\n${cssSnippet}\n\`;`;
+  };
+
+  const copierTexte = async (txt) => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(txt);
+        return true;
+      }
+    } catch (_) {}
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove();
+    return ok;
+  };
+
+  const style = document.createElement('style');
+  style.textContent = `
+    #sfnl-toggle {
+      position: fixed; right: 12px; bottom: 12px; z-index: 999998;
+      width: 38px; height: 38px; padding: 0; border-radius: 50%;
+      border: 1px solid #d3ac65; background: #1b1b1b; color: #f6dfad;
+      font-size: 18px; line-height: 1; cursor: pointer;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    }
+    #sfnl-style-panel {
+      position: fixed; top: 12px; right: 12px; width: 360px;
+      max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow-y: auto;
+      z-index: 999999; background: #1b1b1b; color: #f3f4f6;
+      border: 1px solid #d3ac65; border-radius: 8px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      font-family: system-ui, -apple-system, sans-serif; font-size: 12px; line-height: 1.4;
+      box-sizing: border-box; text-align: left;
+    }
+    #sfnl-style-panel[hidden] { display: none !important; }
+    #sfnl-style-panel * { box-sizing: border-box; }
+    .sfnl-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 10px; background: #252525;
+      border-bottom: 1px solid rgba(211, 172, 101, 0.35);
+      border-radius: 8px 8px 0 0; font-weight: 700;
+    }
+    .sfnl-body { padding: 10px; }
+    .sfnl-pages { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+    .sfnl-badge {
+      padding: 2px 7px; border-radius: 4px; font-size: 11px;
+      border: 1px solid #444; background: #2b2b2b; color: #aaa;
+    }
+    .sfnl-badge.ok { border-color: #d3ac65; background: rgba(211, 172, 101, 0.16); color: #f6dfad; }
+    .sfnl-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .sfnl-btn {
+      padding: 6px 8px; border-radius: 6px; border: 1px solid #555;
+      background: #2c2c2c; color: #fff; cursor: pointer; font-size: 11px; font-weight: 600;
+    }
+    .sfnl-btn:hover { background: #383838; }
+    .sfnl-btn.gold { background: #d3ac65; border-color: #d3ac65; color: #111; font-weight: 700; }
+    .sfnl-btn.gold:hover { background: #e0bc79; }
+    .sfnl-out {
+      width: 100%; height: 170px; background: #111; color: #e5e7eb;
+      border: 1px solid #3f3f46; border-radius: 6px; padding: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; resize: vertical;
+    }
+    .sfnl-status { margin-top: 6px; font-size: 11px; color: #f6dfad; min-height: 16px; }
+  `;
+  document.head.appendChild(style);
+
+  const store = loadStore();
+
+  const renderBadges = (currentStore) => {
+    const tracked = new Set([...TARGET_PAGES, ...Object.keys(currentStore.pages || {})]);
+    return [...tracked].map((p) => {
+      const entry = currentStore.pages?.[p];
+      const count = entry?.distinctBlocks?.length || 0;
+      return `<span class="sfnl-badge ${entry ? 'ok' : ''}">${p} (${entry ? count : '—'})</span>`;
+    }).join('');
+  };
+
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.id = 'sfnl-toggle';
+  toggle.title = 'Scanner de style';
+  toggle.textContent = '🎨';
+
+  const panel = document.createElement('div');
+  panel.id = 'sfnl-style-panel';
+  panel.hidden = true;
+  panel.innerHTML = `
+    <div class="sfnl-hdr">
+      <span>Outil SFNL — Scanner & Résumé</span>
+      <div style="display:flex;gap:4px;">
+        <button type="button" class="sfnl-btn" id="sfnl-min" style="padding:2px 6px;">—</button>
+        <button type="button" class="sfnl-btn" id="sfnl-close" style="padding:2px 6px;">✕</button>
+      </div>
+    </div>
+    <div class="sfnl-body" id="sfnl-body">
+      <div class="sfnl-pages" id="sfnl-badges">${renderBadges(store)}</div>
+      <div class="sfnl-actions">
+        <button type="button" class="sfnl-btn gold" id="sfnl-summary">Résumé lisible</button>
+        <button type="button" class="sfnl-btn gold" id="sfnl-copy-summary">Copier Résumé</button>
+        <button type="button" class="sfnl-btn" id="sfnl-rescan">Re-scanner page</button>
+        <button type="button" class="sfnl-btn" id="sfnl-gen-charter">Générer Charte</button>
+        <button type="button" class="sfnl-btn" id="sfnl-copy-all">Copier JSON brut</button>
+        <button type="button" class="sfnl-btn" id="sfnl-clear">Vider</button>
+      </div>
+      <textarea class="sfnl-out" id="sfnl-out" placeholder="Clique sur « Résumé lisible » ou « Copier Résumé »..."></textarea>
+      <div class="sfnl-status" id="sfnl-status">Pages scannées : ${Object.keys(store.pages).length} (${pageKey})</div>
+    </div>
+  `;
+
+  document.body.append(toggle, panel);
+
+  const outEl = panel.querySelector('#sfnl-out');
+  const statusEl = panel.querySelector('#sfnl-status');
+  const badgesEl = panel.querySelector('#sfnl-badges');
+  const bodyEl = panel.querySelector('#sfnl-body');
+
+  toggle.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); panel.hidden = !panel.hidden; });
+  panel.querySelector('#sfnl-min').addEventListener('click', () => {
+    bodyEl.style.display = bodyEl.style.display === 'none' ? 'block' : 'none';
+  });
+  panel.querySelector('#sfnl-close').addEventListener('click', () => { panel.hidden = true; });
+
+  // Relevé de la page courante (une fois la page installée, puis à la demande).
+  function relever() {
+    const current = loadStore();
+    const rep = scanCurrentPage();
+    current.pages[pageKey] = rep;
+    saveStore(current);
+    window.__SFNL_LAST_REPORT__ = rep;
+    badgesEl.innerHTML = renderBadges(current);
+    return { current, rep };
+  }
+  setTimeout(() => {
+    try {
+      const { current } = relever();
+      statusEl.textContent = `Pages scannées : ${Object.keys(current.pages).length} (${pageKey})`;
+    } catch (e) { console.error('[Fourmizzz - Boîte à outils] SCANNER :', e); }
+  }, 1500);
+
+  panel.querySelector('#sfnl-rescan').addEventListener('click', () => {
+    const { current, rep } = relever();
+    outEl.value = buildSummaryText(current);
+    statusEl.textContent = `Mis à jour ${pageKey} (${rep.distinctBlocks.length} blocs).`;
+  });
+
+  panel.querySelector('#sfnl-summary').addEventListener('click', () => {
+    const current = loadStore();
+    outEl.value = buildSummaryText(current);
+    statusEl.textContent = `Résumé généré sur ${Object.keys(current.pages).length} page(s).`;
+  });
+
+  panel.querySelector('#sfnl-copy-summary').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const current = loadStore();
+    const summary = buildSummaryText(current);
+    outEl.value = summary;
+    const ok = await copierTexte(summary);
+    btn.textContent = ok ? 'Résumé copié !' : 'Échec copie';
+    statusEl.textContent = ok ? 'Résumé copié dans le presse-papiers.' : 'Copie auto bloquée, résumé affiché.';
+    setTimeout(() => { btn.textContent = 'Copier Résumé'; }, 1500);
+  });
+
+  panel.querySelector('#sfnl-gen-charter').addEventListener('click', () => {
+    const current = loadStore();
+    outEl.value = buildCharterCode(current);
+    statusEl.textContent = `Charte générée (${Object.keys(current.pages).length} page(s)).`;
+  });
+
+  panel.querySelector('#sfnl-copy-all').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const current = loadStore();
+    const payload = JSON.stringify({
+      totalPages: Object.keys(current.pages || {}).length,
+      pages: current.pages
+    }, null, 2);
+    outEl.value = payload;
+    const ok = await copierTexte(payload);
+    btn.textContent = ok ? 'JSON copié !' : 'Échec copie';
+    setTimeout(() => { btn.textContent = 'Copier JSON brut'; }, 1500);
+  });
+
+  panel.querySelector('#sfnl-clear').addEventListener('click', () => {
+    const empty = { pages: {} };
+    saveStore(empty);
+    badgesEl.innerHTML = renderBadges(empty);
+    outEl.value = '';
+    statusEl.textContent = 'Données effacées.';
+  });
+}); // fin MODULE SCANNER
+
+
+/* ══════════════════════════════════════════════════════════════════════
    MODULE EXPORT-TDC — Export des chasses vers une feuille de calcul (forum)
    ══════════════════════════════════════════════════════════════════════ */
 lancer('EXPORT-TDC', function () {
@@ -5769,17 +6469,6 @@ lancer('EXPORT-TDC', function () {
     if (p) p.fermer();
     if (t) t.ouvrir(); else p.ouvrir();
   }
-  // Referme le menu Communauté : il reste fermé jusqu'au prochain clic sur « Communauté » (bandeau).
-  function fermerMenu(menu) {
-    menu.style.setProperty('display', 'none', 'important');
-    const rouvrir = (e) => {
-      const cible = e.target.closest && e.target.closest('#menu_horizontal, [id*="ommunaute"]');
-      if (!cible || menu.contains(e.target)) return;
-      menu.style.removeProperty('display');
-      document.removeEventListener('click', rouvrir, true);
-    };
-    document.addEventListener('click', rouvrir, true);
-  }
   function ajouterAuMenu() {
     if (document.getElementById('entreeEspionnage')) return;
     const menu = document.getElementById('menuCommunaute');
@@ -5796,7 +6485,8 @@ lancer('EXPORT-TDC', function () {
     icone.style.transform = 'scale(1.25)';
     a.textContent = '';
     a.append(icone, 'Traceur');
-    a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fermerMenu(menu); basculer(); });
+    // La fermeture du menu est gérée par le bloc BANDEAU (début du script).
+    a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); basculer(); });
     menu.append(li);
   }
   ajouterAuMenu();
@@ -5827,6 +6517,7 @@ lancer('TABLEAU-BORD', function () {
     };
 
     var popupEl = null;
+    var cible = document; // document lu par les extracteurs (la page courante, ou une page récupérée en arrière-plan)
     var hideTimeout = null;
 
     function clonerDefaut() {
@@ -5946,7 +6637,7 @@ lancer('TABLEAU-BORD', function () {
     }
 
     function extraireActifStrict(nomsList, prefixeSpan) {
-        var centre = document.querySelector('#centre') || document.body;
+        var centre = cible.querySelector('#centre') || cible.body;
         if (!centre) return null;
 
         var candidats = centre.querySelectorAll('strong, p, div, tr');
@@ -5996,7 +6687,7 @@ lancer('TABLEAU-BORD', function () {
     }
 
     function extraireAttaquesEnCours(now) {
-        var centre = document.querySelector('#centre') || document.body;
+        var centre = cible.querySelector('#centre') || cible.body;
         if (!centre) return null;
 
         var spans = centre.querySelectorAll('span[id^="attaque_"]');
@@ -6051,7 +6742,7 @@ lancer('TABLEAU-BORD', function () {
     }
 
     function extraireConvoisEnCours(now) {
-        var centre = document.querySelector('#centre') || document.body;
+        var centre = cible.querySelector('#centre') || cible.body;
         if (!centre) return null;
 
         var blocs = centre.querySelectorAll('strong, p, div, tr');
@@ -6374,9 +7065,8 @@ lancer('TABLEAU-BORD', function () {
         }
     }
 
-    function capturerPageCourante(data) {
-        var page = location.pathname.split('/').pop().toLowerCase();
-        var zoneTxt = getTexteZonePrincipale();
+    function capturerPageCourante(data, pageNom) {
+        var page = pageNom || location.pathname.split('/').pop().toLowerCase();
         var now = Date.now();
 
         if (page === 'construction.php') {
@@ -6397,12 +7087,14 @@ lancer('TABLEAU-BORD', function () {
                         droite: finTsC > 0 ? formatDateHeure(finTsC) : c.rawDuree
                     }]
                 };
+            } else {
+                data.lignes.construction = clonerDefaut().lignes.construction; // rien en cours (terminée ou annulée)
             }
         }
 
         if (page === 'reine.php') {
             var maxP = 0;
-            Array.prototype.forEach.call(document.scripts, function (sc) {
+            Array.prototype.forEach.call(cible.scripts, function (sc) {
                 var rx = /reste\((\d+)\s*,/g, r;
                 while ((r = rx.exec(sc.textContent))) maxP = Math.max(maxP, Number(r[1]));
             });
@@ -6453,14 +7145,16 @@ lancer('TABLEAU-BORD', function () {
                         droite: finTsR > 0 ? formatDateHeure(finTsR) : blocR.rawDuree
                     }]
                 };
+            } else {
+                data.lignes.recherche = clonerDefaut().lignes.recherche; // rien en cours (terminée ou annulée)
             }
         }
 
         if (page === 'ressources.php') {
             // Retours lus dans les comptes à rebours du jeu : reste(secondes, "chasse_…")
-            var scripts = Array.prototype.map.call(document.scripts, function (sc) { return sc.textContent; }).join('\n');
+            var scripts = Array.prototype.map.call(cible.scripts, function (sc) { return sc.textContent; }).join('\n');
             var retours = [];
-            document.querySelectorAll('span[id^="chasse_"]').forEach(function (span) {
+            cible.querySelectorAll('span[id^="chasse_"]').forEach(function (span) {
                 var r = new RegExp('reste\\((\\d+),\\s*["\']' + span.id + '["\']').exec(scripts);
                 if (r) retours.push(now + Number(r[1]) * 1000);
             });
@@ -6470,16 +7164,12 @@ lancer('TABLEAU-BORD', function () {
 
         if (page === 'armee.php') {
             var att = extraireAttaquesEnCours(now);
-            if (att) {
-                data.lignes.attaque = att;
-            }
+            data.lignes.attaque = att || clonerDefaut().lignes.attaque;
         }
 
         if (page === 'commerce.php') {
             var conv = extraireConvoisEnCours(now);
-            if (conv) {
-                data.lignes.convoi = conv;
-            }
+            data.lignes.convoi = conv || clonerDefaut().lignes.convoi;
         }
 
         data.ts = now;
@@ -6494,10 +7184,54 @@ lancer('TABLEAU-BORD', function () {
         sauverCache(data);
     }
 
+    // Les infos du tableau viennent de pages du jeu (Reine, Construction, Laboratoire…). On les relit
+    // en arrière-plan pour qu'elles restent à jour sans avoir à visiter chaque page.
+    var PAGES_SOURCES = [
+        { page: 'reine.php', url: 'Reine.php' },
+        { page: 'construction.php', url: 'construction.php' },
+        { page: 'laboratoire.php', url: 'laboratoire.php' },
+        { page: 'ressources.php', url: 'Ressources.php' },
+        { page: 'armee.php', url: 'Armee.php' },
+        { page: 'commerce.php', url: 'commerce.php' }
+    ];
+    var CLE_MAJ = 'fz_cp_maj_v1';
+    var AGE_MAX_MS = 2 * 60 * 1000;
+    var majEnCours = false;
+
+    function majArriere() {
+        if (majEnCours) return;
+        var dernier = Number(localStorage.getItem(CLE_MAJ)) || 0;
+        if (Date.now() - dernier < AGE_MAX_MS) return; // déjà fait récemment (aussi par un autre onglet)
+        try { localStorage.setItem(CLE_MAJ, String(Date.now())); } catch (e) {}
+        majEnCours = true;
+        var pageCourante = location.pathname.split('/').pop().toLowerCase();
+        var i = 0;
+        (function suivante() {
+            if (i >= PAGES_SOURCES.length) { majEnCours = false; return; }
+            var src = PAGES_SOURCES[i++];
+            if (src.page === pageCourante) { suivante(); return; }
+            fetch('/' + src.url, { credentials: 'same-origin' })
+                .then(function (r) { if (!r.ok) throw new Error('statut ' + r.status); return r.text(); })
+                .then(function (html) {
+                    var doc = new DOMParser().parseFromString(html, 'text/html');
+                    if (!doc.querySelector('#pseudo')) return; // page de connexion : on ne touche à rien
+                    var data = lireCache();
+                    cible = doc;
+                    try { capturerPageCourante(data, src.page); } finally { cible = document; }
+                    tickAffichage();
+                })
+                .catch(function () {})
+                .then(function () { setTimeout(suivante, 300); });
+        })();
+    }
+
     function demarrer() {
         var data = lireCache();
         capturerPageCourante(data);
         tickAffichage();
+        setTimeout(majArriere, 1500);
+        setInterval(majArriere, 60000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) majArriere(); });
 
         var retry = setInterval(function () {
             if (document.querySelector('#fz_mini_cp_table')) {
@@ -10346,7 +11080,24 @@ const WIDGET_ID = 'fz-horloge-autonome';
     const MENU_ID = 'fz-horloge-menu';
     const STORAGE_OFFSET_KEY = 'fz_horloge_offset_ms';
     const STORAGE_HIDDEN_KEY = 'fz_horloge_masquee';
+    const STORAGE_SIZE_KEY = 'fz_horloge_taille';
     const PAS_MS = 100;
+    const TAILLE_DEFAUT = 18, TAILLE_MIN = 10, TAILLE_MAX = 60;
+    const Z_HORLOGE = '2147483647';
+    // Sous-menus déroulants du bandeau (menuFourmiliere, menuCommunaute, menuAlliance…).
+    const SOUS_MENUS = 'ul[id^="menu"], div[id^="menu"]';
+    const EST_SOUS_MENU = /^menu[A-Z]/;
+
+    function lireTaille() {
+        const val = parseInt(localStorage.getItem(STORAGE_SIZE_KEY) || '', 10);
+        return Number.isFinite(val) ? Math.min(TAILLE_MAX, Math.max(TAILLE_MIN, val)) : TAILLE_DEFAUT;
+    }
+
+    function enregistrerTaille(px) {
+        const n = Math.trunc(Number(px));
+        const propre = Number.isFinite(n) ? Math.min(TAILLE_MAX, Math.max(TAILLE_MIN, n)) : TAILLE_DEFAUT;
+        localStorage.setItem(STORAGE_SIZE_KEY, String(propre));
+    }
 
     function lireOffsetMs() {
         const val = parseInt(localStorage.getItem(STORAGE_OFFSET_KEY) || '0', 10);
@@ -10467,6 +11218,41 @@ const WIDGET_ID = 'fz-horloge-autonome';
 
         ligneRapide.append(btnMoins, btnPlus, btnZero);
 
+        const ligneTaille = document.createElement('div');
+        ligneTaille.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;';
+
+        const labelTaille = document.createElement('span');
+        labelTaille.textContent = 'Taille (px) :';
+        labelTaille.style.fontWeight = 'bold';
+
+        const groupeTaille = document.createElement('span');
+        groupeTaille.style.cssText = 'display:inline-flex;align-items:center;gap:4px;';
+
+        const btnTailleMoins = document.createElement('button');
+        btnTailleMoins.type = 'button';
+        btnTailleMoins.className = 'fz-bouton';
+        btnTailleMoins.textContent = '−';
+        btnTailleMoins.style.cssText = btnMiniStyle;
+
+        const inputTaille = document.createElement('input');
+        inputTaille.type = 'number';
+        inputTaille.min = String(TAILLE_MIN);
+        inputTaille.max = String(TAILLE_MAX);
+        inputTaille.step = '1';
+        inputTaille.value = String(lireTaille());
+        inputTaille.className = 'fz-champ';
+        inputTaille.dataset.fzTaille = '1';
+        inputTaille.style.cssText = 'width:52px;padding:3px 5px;font:12px Arial,sans-serif;text-align:right';
+
+        const btnTaillePlus = document.createElement('button');
+        btnTaillePlus.type = 'button';
+        btnTaillePlus.className = 'fz-bouton';
+        btnTaillePlus.textContent = '+';
+        btnTaillePlus.style.cssText = btnMiniStyle;
+
+        groupeTaille.append(btnTailleMoins, inputTaille, btnTaillePlus);
+        ligneTaille.append(labelTaille, groupeTaille);
+
         const ligneMasquer = document.createElement('label');
         ligneMasquer.style.cssText = 'display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;';
 
@@ -10480,13 +11266,24 @@ const WIDGET_ID = 'fz-horloge-autonome';
         txtMasquer.textContent = 'Masquer l’horloge (rappel : menu Fourmilière → Horloge)';
 
         ligneMasquer.append(chkMasquer, txtMasquer);
-        pop.append(titrePop, ligneMs, ligneRapide, ligneMasquer);
+        pop.append(titrePop, ligneMs, ligneRapide, ligneTaille, ligneMasquer);
 
         function appliquerOffset(nouveauMs) {
             enregistrerOffsetMs(nouveauMs);
             inputMs.value = String(lireOffsetMs());
             majAffichage();
         }
+
+        function appliquerTailleChoisie(px) {
+            enregistrerTaille(px);
+            inputTaille.value = String(lireTaille());
+            appliquerTaille();
+            positionnerElements();
+        }
+
+        inputTaille.addEventListener('change', () => appliquerTailleChoisie(parseInt(inputTaille.value, 10)));
+        btnTailleMoins.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); appliquerTailleChoisie(lireTaille() - 1); });
+        btnTaillePlus.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); appliquerTailleChoisie(lireTaille() + 1); });
 
         inputMs.addEventListener('change', () => {
             const parsed = parseInt(inputMs.value, 10);
@@ -10525,17 +11322,6 @@ const WIDGET_ID = 'fz-horloge-autonome';
     // Entrée « Horloge » du menu Fourmilière : affiche / masque l'horloge.
     const ICONE_MENU = '<svg viewBox="0 0 64 64" width="36" height="36" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="26" stroke-width="5"/><path d="M32 17v16l11 7" stroke-width="5"/></svg>';
 
-    function fermerMenu(menu) {
-        menu.style.setProperty('display', 'none', 'important');
-        const rouvrir = (e) => {
-            const cible = e.target.closest && e.target.closest('#menu_horizontal, [id*="ourmili"]');
-            if (!cible || menu.contains(e.target)) return;
-            menu.style.removeProperty('display');
-            document.removeEventListener('click', rouvrir, true);
-        };
-        document.addEventListener('click', rouvrir, true);
-    }
-
     function ajouterAuMenu() {
         if (document.getElementById(MENU_ID)) return;
         const menu = document.getElementById('menuFourmiliere');
@@ -10553,6 +11339,7 @@ const WIDGET_ID = 'fz-horloge-autonome';
         icone.style.setProperty('background', 'url("' + image + '") center / contain no-repeat', 'important');
         a.textContent = '';
         a.append(icone, 'Horloge');
+        // La fermeture du menu est gérée par le bloc BANDEAU (début du script).
         a.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -10560,7 +11347,6 @@ const WIDGET_ID = 'fz-horloge-autonome';
             const pop = document.getElementById(POPOVER_ID);
             const chk = pop && pop.querySelector('input[type="checkbox"]');
             if (chk) chk.checked = estMasquee();
-            fermerMenu(menu);
             synchroniser();
         });
         menu.append(li);
@@ -10583,7 +11369,7 @@ const WIDGET_ID = 'fz-horloge-autonome';
             'font:bold 18px/30px Verdana,Tahoma,sans-serif',
             'box-shadow:none',
             'user-select:none',
-            'z-index:2147483647'
+            'z-index:' + Z_HORLOGE
         ].join(';');
 
         const affichageHeure = document.createElement('span');
@@ -10616,9 +11402,11 @@ const WIDGET_ID = 'fz-horloge-autonome';
             const visible = pop.style.display === 'block';
             pop.style.display = visible ? 'none' : 'block';
             if (!visible) {
-                const inp = pop.querySelector('input[type="number"]');
+                const inp = pop.querySelector('input[type="number"]:not([data-fz-taille])');
+                const inpTaille = pop.querySelector('input[data-fz-taille]');
                 const chk = pop.querySelector('input[type="checkbox"]');
                 if (inp) inp.value = String(lireOffsetMs());
+                if (inpTaille) inpTaille.value = String(lireTaille());
                 if (chk) chk.checked = estMasquee();
                 positionnerElements();
             }
@@ -10626,6 +11414,53 @@ const WIDGET_ID = 'fz-horloge-autonome';
 
         wrap.append(affichageHeure, btnGear);
         return wrap;
+    }
+
+    // Taille réglable : tout est proportionnel au corps du texte (18 px = taille d'origine, hauteur 32 px).
+    function appliquerTaille() {
+        const wrap = document.getElementById(WIDGET_ID);
+        if (!wrap) return;
+        const t = lireTaille();
+        const haut = Math.round(t * 32 / 18);
+        const gear = Math.max(16, Math.round(t * 22 / 18));
+        wrap.style.height = haut + 'px';
+        wrap.style.padding = '0 ' + Math.round(t * 10 / 18) + 'px';
+        wrap.style.gap = Math.max(4, Math.round(t * 8 / 18)) + 'px';
+        wrap.style.font = 'bold ' + t + 'px/' + (haut - 2) + 'px Verdana,Tahoma,sans-serif';
+        const btn = wrap.querySelector('button');
+        if (btn) {
+            btn.style.width = gear + 'px';
+            btn.style.height = gear + 'px';
+            const svg = btn.querySelector('svg');
+            if (svg) {
+                const d = String(Math.max(12, Math.round(gear * 16 / 22)));
+                svg.setAttribute('width', d);
+                svg.setAttribute('height', d);
+            }
+        }
+    }
+
+    // Quand un sous-menu du bandeau est déployé par-dessus l'horloge, l'horloge passe derrière.
+    function sousMenuSurHorloge(wrap) {
+        const r = wrap.getBoundingClientRect();
+        if (!r.width || !r.height) return false;
+        for (const m of document.querySelectorAll(SOUS_MENUS)) {
+            if (!EST_SOUS_MENU.test(m.id) || wrap.contains(m)) continue;
+            const cs = getComputedStyle(m);
+            if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+            const rm = m.getBoundingClientRect();
+            if (rm.width <= 0 || rm.height <= 0) continue;
+            if (rm.left < r.right && rm.right > r.left && rm.top < r.bottom && rm.bottom > r.top) return true;
+        }
+        return false;
+    }
+
+    function ajusterProfondeur() {
+        const wrap = document.getElementById(WIDGET_ID);
+        if (!wrap || wrap.style.display === 'none') return;
+        const derriere = sousMenuSurHorloge(wrap);
+        const z = derriere ? '-1' : Z_HORLOGE;
+        if (wrap.style.zIndex !== z) wrap.style.zIndex = z;
     }
 
     function majAffichage() {
@@ -10709,8 +11544,10 @@ const WIDGET_ID = 'fz-horloge-autonome';
         const ancienBouton = document.getElementById('fz-horloge-reshow');
         if (ancienBouton) ancienBouton.remove();
 
+        appliquerTaille();
         majAffichage();
         positionnerElements();
+        ajusterProfondeur();
     }
 
     if (!document.body) return;
@@ -10722,7 +11559,13 @@ const WIDGET_ID = 'fz-horloge-autonome';
 
     window.addEventListener('resize', positionnerElements);
     window.addEventListener('scroll', positionnerElements, { passive: true });
-    setInterval(majAffichage, 250);
+    setInterval(() => { majAffichage(); ajusterProfondeur(); }, 250);
+    // Réaction immédiate quand on déploie / referme le bandeau.
+    for (const evt of ['click', 'touchend', 'pointerup']) {
+        document.addEventListener(evt, () => {
+            for (const d of [0, 80, 250, 500]) setTimeout(ajusterProfondeur, d);
+        }, true);
+    }
 
     let timer;
     const observer = new MutationObserver(mutations => {
@@ -11066,8 +11909,10 @@ class Boutons {
                 lien.id = id;
                 lien.href = definition.href;
                 lien.className = definition.menu === 'menuAlliance' ? 'boutonMembres' : modele.className;
-                lien.appendChild(this.icone(id, modele));
+                const pastille = this.icone(id, modele);
+                lien.appendChild(pastille);
                 lien.appendChild(document.createTextNode(definition.libelle));
+                fzCouleurSprite(modele, pastille);
                 li.appendChild(lien);
                 menu.appendChild(li);
             }
@@ -12082,7 +12927,7 @@ lancer('MENU', function () {
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.25.0';
+  const VERSION = '1.27.2';
   const DATE_VERSION = '';
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
   const URL_API_COMMITS = 'https://api.github.com/repos/Chutjetedis/Darkfourmis/commits/main';
@@ -12334,7 +13179,7 @@ lancer('MENU', function () {
       ['Espionnage', ['TRACEUR', 'PROFILER']],
       ['Combat, chasse et armée', ['ARRIVEES', 'ANALYSEUR-CHASSE', 'ANALYSE-RC', 'EXPORT-TDC', 'REPLACER-ARMEE', 'EXPORT-ARMEE', 'CHASSEURS']],
       ['Alliance et messages', ['CHAINE-TDC', 'SUJETS-MEMBRES', 'BARRE-OUTILS', 'REPLIER-COLONIES']],
-      ['Développement', ['INSPECTEUR']]
+      ['Développement', ['INSPECTEUR', 'SCANNER']]
     ];
     const ranges = GROUPES.flatMap(([, noms]) => noms);
     const autres = MODULES.filter((m) => !ranges.includes(m.nom)).map((m) => m.nom);
@@ -12474,7 +13319,7 @@ lancer('MENU', function () {
     boite.append(cadre, retour); // bouton en bas, à portée du pouce
     document.body.appendChild(boite);
   }
-  const DOC_AIDE = "<!doctype html><html><head><meta charset=utf8><meta name=viewport content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}<\/style><\/head><body>\n\n<title>Boîte à outils Fourmizzz<\/title>\n<meta name=\"claude:viewport-fit-sides\" content=\"cover\">\n\n\n<style>\n:root{\n  --bg:#efeee5; --surface:#fbfaf3; --fg:#25251c; --muted:#62614d; --line:#d6d4c0;\n  --accent:#4d5a26; --accent-ink:#ffffff; --chip:#e4e3d0;\n  --g-parch:#d5c18b; --g-parch-edge:#8e7a3c; --g-text:#1b1608; --g-olive:#4a4d3b; --g-olive-dk:#34362a;\n  --g-light:#ecead2; --g-red:#b5341c; --g-added:#e8830c; --g-brown:#7a3b00; --g-blue:#3b82f6;\n  --g-danger:#ff6a57; --g-warn:#ffb347; --g-pos:#1e5c12; --g-neg:#9c0f20;\n  --display:\"Space Grotesk\",\"Helvetica Neue\",Arial,sans-serif; --text:\"Inter\",system-ui,-apple-system,\"Segoe UI\",sans-serif; --mono:\"IBM Plex Mono\",ui-monospace,Menlo,Consolas,monospace;\n}\n@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"]){\n  --bg:#161711; --surface:#20211a; --fg:#ecebdc; --muted:#a9a892; --line:#383a2c; --accent:#b4c76a; --accent-ink:#1a1d0c; --chip:#2c2e22; color-scheme:dark}}\n:root[data-theme=\"dark\"]{\n  --bg:#161711; --surface:#20211a; --fg:#ecebdc; --muted:#a9a892; --line:#383a2c; --accent:#b4c76a; --accent-ink:#1a1d0c; --chip:#2c2e22; color-scheme:dark}\n*{box-sizing:border-box}\nbody{background:var(--bg);color:var(--fg);font:16px/1.6 var(--text);margin:0;\n  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}\n.wrap{max-width:960px;margin:0 auto}\nheader.top{padding-block:44px 28px;display:grid;gap:16px}\nh1{font:600 clamp(30px,7vw,48px)/1.08 var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}\n.intro{max-width:62ch;color:var(--muted);margin:0}\n.legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px;color:var(--muted)}\n.swatch{width:46px;height:18px;border:2px dashed var(--g-added);border-radius:4px;background:var(--surface)}\nnav.idx{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}\nnav.idx a{font:500 13px/1 var(--mono);text-decoration:none;color:var(--fg);background:var(--chip);padding:9px 12px;border-radius:6px;letter-spacing:.02em}\nnav.idx a:hover,nav.idx a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}\nsection.mod{border-top:1px solid var(--line);padding-block:40px;display:grid;gap:22px}\n.mod-top{display:grid;gap:10px}\n.mod-label{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font:500 13px/1 var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}\n.code{background:var(--accent);color:var(--accent-ink);padding:6px 9px;border-radius:5px;letter-spacing:.06em}\nh2{font:600 clamp(22px,4.6vw,30px)/1.15 var(--display);margin:0;text-wrap:balance}\n.lead{margin:0;max-width:64ch}\n.where{font-size:14px;color:var(--muted);margin:0}\n.where b{color:var(--fg);font-weight:600}\n.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:22px 20px;align-items:start}\n.shots.one{grid-template-columns:minmax(0,560px)}\nfigure{margin:0;display:grid;gap:9px;min-width:0}\nfigcaption{font-size:14px;color:var(--muted);max-width:52ch}\nfigcaption b{color:var(--fg);font-weight:600}\n.notes{margin:0;padding:0;list-style:none;display:grid;gap:8px;max-width:66ch}\n.notes li{padding-left:18px;position:relative;font-size:15px}\n.notes li::before{content:\"\";position:absolute;left:2px;top:.68em;width:7px;height:7px;border-radius:50%;background:var(--accent)}\ncode,.mono{font-family:var(--mono);font-size:.88em}\ncode{background:var(--chip);padding:2px 5px;border-radius:4px}\n.tablewrap{overflow-x:auto;max-width:100%}\ntable.ref{border-collapse:collapse;width:100%;font-size:14px;min-width:300px}\ntable.ref th,table.ref td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}\ntable.ref th{font:600 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}\n\n/* ---- maquettes : couleurs du jeu, identiques en clair et en sombre ---- */\n.game{background:var(--g-parch);color:var(--g-text);font:14px/1.45 Arial,Helvetica,sans-serif;padding:14px;border:1px solid var(--g-parch-edge);border-radius:8px;min-width:0}\n.game h3{font:700 italic 17px/1.2 Arial,sans-serif;color:var(--g-red);margin:0 0 6px}\n.game p{margin:0 0 8px}\n.added{outline:2px dashed var(--g-added);outline-offset:2px;border-radius:3px}\n.ex{font:500 11px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}\nsvg.ic{width:1.2em;height:1.2em;vertical-align:-.2em;flex:none}\n.hdr{background:var(--g-olive);color:var(--g-light);border-radius:8px;width:100%;max-width:290px;padding:0 0 12px;font:14px/1.3 Arial,sans-serif;box-shadow:0 2px 6px #0004;overflow:hidden}\n.hdr-t{background:var(--g-olive-dk);text-align:center;padding:7px 8px;font-size:17px;letter-spacing:.02em;margin-bottom:8px}\n.hdr-r{display:flex;align-items:center;gap:8px;padding:2px 14px}\n.hdr-r svg{width:26px;height:26px}\n.bar{height:6px;background:#2f3126;margin:2px 14px 4px;border-radius:2px}\n.bar i{display:block;height:100%;background:#c9473a;border-radius:2px}\n.bar.mat i{background:#b5651d}\n.hdr-b{margin:3px 14px 5px;font-size:12px;display:inline-block;padding:1px 3px;color:var(--g-light)}\n.hdr-b.danger{color:var(--g-danger);font-weight:700}\n.hdr-b.warning{color:var(--g-warn);font-weight:700}\n.amel{display:grid;gap:8px}\n.amel h4{margin:0 0 4px;font:700 15px/1.2 Arial,sans-serif}\n.amel .soon{color:var(--g-brown);font-weight:700;font-size:.9em;margin:6px 0 0;display:inline-block;padding:2px 3px}\n.cost{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}\n.cost span{display:inline-flex;align-items:center;gap:5px}\n.fields{background:#d9c78f;border:2px solid #b19a4b;padding:10px;display:grid;gap:8px;max-width:330px}\n.fields label{display:flex;align-items:center;gap:6px;font-size:13px}\n.fields .val{margin-left:auto;background:#fff;border-radius:6px;padding:3px 8px;min-width:104px;font-size:12px;text-align:left}\n.btn{display:inline-block;background:var(--g-blue);color:#fff;border-radius:999px;padding:4px 14px;font-size:13px;border:1px solid #fff9}\n.press{position:relative}\n.press::after{content:\"clic auto\";position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);font:500 11px/1 var(--mono);color:var(--g-brown);white-space:nowrap}\n.chatline{display:grid;gap:10px;font-size:14px}\n.tb{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-bottom:6px}\n.tb .sw{width:24px;height:22px;border-radius:3px;border:1px solid #0003;background:#cc0000}\n.tb .tbtn{min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;color:#30200d;font:700 14px Arial,sans-serif;padding:0 3px}\n.tb .tbtn svg{width:16px;height:16px}\n.tb .tbtn:nth-child(n){background:#0000000d}\n.tb label{font:12px Arial,sans-serif;color:#30200d;margin:0 4px;display:inline-flex;align-items:center;gap:3px}\n.ta{background:#fffbe9;border:1px solid var(--g-parch-edge);border-radius:4px;padding:8px;min-height:54px;font-size:14px}\n.out{font:12px/1.5 var(--mono);background:#0000001a;border-radius:4px;padding:7px 9px;word-break:break-all;color:var(--g-text)}\n.gold{display:inline-block;background:linear-gradient(180deg,#f5d99b,#c99b4e);color:#38240e;border:1px solid #88602c;border-radius:8px;padding:3px 10px;font:600 12px Arial,sans-serif}\n.msgrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}\n.panel{background:radial-gradient(ellipse at top,#ead4a0,transparent 80%),linear-gradient(145deg,#dfc28a,#bc9455);border:2px solid #88602c;border-radius:14px;padding:10px;color:#38240e;font:13px/1.4 Arial,sans-serif;min-width:0}\n.panel .pt{background:linear-gradient(180deg,#f4d58b,#d6a54b 48%,#b78330);border:1px solid #88602c;border-radius:30px;padding:6px 14px;text-align:center;font-weight:700;text-transform:uppercase;font-size:13px;margin-bottom:8px}\n.panel .bloc{background:#d3ac65;border-left:4px solid #69a849;border-radius:8px;padding:7px 9px;margin:6px 0}\n.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}\n.cards div{background:linear-gradient(150deg,#f3dba3,#d3ac65);border:1px solid #b89a5e;border-radius:8px;padding:6px 3px;text-align:center;display:grid;gap:2px;font-size:11px}\n.cards b{font-size:13px;overflow-wrap:anywhere}\n.panel table{width:100%;border-collapse:collapse;font-size:12px}\n.panel th,.panel td{border-bottom:1px solid #88602c;padding:4px 5px;text-align:right}\n.panel th:first-child,.panel td:first-child{text-align:left}\n.pos,.neg{display:inline-block;padding:1px 6px;border-radius:6px;background:#fff4d9;font-weight:700}\n.pos{color:var(--g-pos)}.neg{color:var(--g-neg)}\n.forumbar{display:flex;align-items:center;justify-content:flex-end;gap:5px;color:#30200d}\n.forumbar span{border:1px solid #30200d;padding:3px;display:inline-flex;min-width:26px;height:26px;align-items:center;justify-content:center;font-weight:700}\n.forumbar svg{width:18px;height:18px}\n.dlg{background:#f4f4f4;color:#111;border-radius:12px;padding:14px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 20px #0005;max-width:360px}\n.dlg .ok{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}\n.dlg .ok span{padding:4px 12px;border-radius:6px;background:#e1e1e1}\n.dlg .ok span.pri{background:var(--g-blue);color:#fff}\n.num{display:inline-block;background:#fff;color:#111;border-radius:6px;padding:2px 8px;min-width:64px;text-align:right;font-size:12px}\n.ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 8px;margin-bottom:10px;font-size:15px}\n.army{width:100%;border-collapse:collapse;font-size:13px;text-align:center}\n.army th{background:#c4ae6c;padding:5px 4px;font-weight:700}\n.army td{padding:4px}\n.army td:first-child{text-align:left;padding-left:8px;font-weight:700}\n.army tr.on td{background:#c9b574}\n.army td b{font-variant-numeric:tabular-nums}\n.stack{display:grid;gap:14px;min-width:0}\n.steps{display:grid;gap:14px;counter-reset:s;margin:0;padding:0;list-style:none;max-width:66ch}\n.steps li{counter-increment:s;padding-left:42px;position:relative}\n.steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font:600 15px/30px var(--display);text-align:center}\n.names{display:flex;flex-wrap:wrap;gap:8px}\n.names .code{font:500 13px/1 var(--mono)}\nfooter{border-top:1px solid var(--line);padding-block:28px 48px;color:var(--muted);font-size:14px}\n@media (prefers-reduced-motion:no-preference){nav.idx a{transition:background .15s}}\n@media (max-width:420px){.press::after{display:none}}\n<\/style>\n<svg width=\"0\" height=\"0\" style=\"position:absolute\" aria-hidden=\"true\"><defs>\n<symbol id=\"i-apple\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"14\" r=\"8\" fill=\"#d8261c\"/><path d=\"M12 6c0-3 2-4 4-4 0 3-2 4-4 4z\" fill=\"#3c8a2e\"/><\/symbol>\n<symbol id=\"i-log\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"8\" width=\"20\" height=\"9\" rx=\"4\" fill=\"#8a5a2b\"/><ellipse cx=\"20\" cy=\"12.5\" rx=\"2.5\" ry=\"4.5\" fill=\"#d9b27a\"/><\/symbol>\n<symbol id=\"i-ant\" viewBox=\"0 0 24 24\"><ellipse cx=\"6\" cy=\"14\" rx=\"4\" ry=\"3\" fill=\"#111\"/><ellipse cx=\"13\" cy=\"13\" rx=\"2.5\" ry=\"2\" fill=\"#111\"/><ellipse cx=\"18.5\" cy=\"11\" rx=\"3\" ry=\"2.5\" fill=\"#111\"/><path d=\"M5 17l-2 4M9 17l-1 5M14 15l1 6M18 14l3 5M20 9l2-4\" stroke=\"#111\" stroke-width=\"1.2\" fill=\"none\"/><\/symbol>\n<symbol id=\"i-swords\" viewBox=\"0 0 32 32\">\n<g stroke-linecap=\"round\"><line x1=\"5\" y1=\"5\" x2=\"17\" y2=\"17\" stroke=\"#000\" stroke-width=\"7.5\"/><line x1=\"15.5\" y1=\"22.5\" x2=\"22.5\" y2=\"15.5\" stroke=\"#000\" stroke-width=\"4.6\"/><line x1=\"20\" y1=\"20\" x2=\"25\" y2=\"25\" stroke=\"#000\" stroke-width=\"5\"/><circle cx=\"26.5\" cy=\"26.5\" r=\"3.6\" fill=\"#000\"/>\n<line x1=\"27\" y1=\"5\" x2=\"15\" y2=\"17\" stroke=\"#000\" stroke-width=\"7.5\"/><line x1=\"16.5\" y1=\"22.5\" x2=\"9.5\" y2=\"15.5\" stroke=\"#000\" stroke-width=\"4.6\"/><line x1=\"12\" y1=\"20\" x2=\"7\" y2=\"25\" stroke=\"#000\" stroke-width=\"5\"/><circle cx=\"5.5\" cy=\"26.5\" r=\"3.6\" fill=\"#000\"/>\n<line x1=\"5\" y1=\"5\" x2=\"17\" y2=\"17\" stroke=\"#e8262f\" stroke-width=\"4.5\"/><line x1=\"15.5\" y1=\"22.5\" x2=\"22.5\" y2=\"15.5\" stroke=\"#f0c64b\" stroke-width=\"2.2\"/><line x1=\"20\" y1=\"20\" x2=\"25\" y2=\"25\" stroke=\"#4a4a4a\" stroke-width=\"2.6\"/><circle cx=\"26.5\" cy=\"26.5\" r=\"2.2\" fill=\"#f0c64b\"/>\n<line x1=\"27\" y1=\"5\" x2=\"15\" y2=\"17\" stroke=\"#5594fa\" stroke-width=\"4.5\"/><line x1=\"16.5\" y1=\"22.5\" x2=\"9.5\" y2=\"15.5\" stroke=\"#f0c64b\" stroke-width=\"2.2\"/><line x1=\"12\" y1=\"20\" x2=\"7\" y2=\"25\" stroke=\"#4a4a4a\" stroke-width=\"2.6\"/><circle cx=\"5.5\" cy=\"26.5\" r=\"2.2\" fill=\"#f0c64b\"/><\/g><\/symbol>\n<symbol id=\"i-img\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M5 17l5-6 4 4 3-3 3 5z\" fill=\"currentColor\"/><\/symbol>\n<symbol id=\"i-link\" viewBox=\"0 0 24 24\"><path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/><\/symbol>\n<symbol id=\"i-person\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"8\" r=\"4\" fill=\"currentColor\"/><path d=\"M4 21c0-5 4-7 8-7s8 2 8 7z\" fill=\"currentColor\"/><\/symbol>\n<symbol id=\"i-group\" viewBox=\"0 0 24 24\"><circle cx=\"6\" cy=\"9\" r=\"3\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"7\" r=\"3.2\" fill=\"currentColor\"/><circle cx=\"18\" cy=\"9\" r=\"3\" fill=\"currentColor\"/><path d=\"M1 20c0-4 3-5.5 5-5.5s4 1.5 4 5.5zM9 20c0-4 2-6 3-6s5 2 5 6zM14 20c0-4 2-5.5 4-5.5s5 1.5 5 5.5z\" fill=\"currentColor\"/><\/symbol>\n<symbol id=\"i-bubble\" viewBox=\"0 0 24 24\"><path d=\"M4 5h16v11H11l-5 4v-4H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><\/symbol>\n<symbol id=\"i-wrench\" viewBox=\"0 0 24 24\"><path d=\"M14 3a5 5 0 0 0-4 7L3 17l4 4 7-7a5 5 0 0 0 7-4l-3 3-3-1-1-3z\" fill=\"currentColor\"/><\/symbol>\n<\/defs><\/svg>\n<div class=\"wrap\">\n<header class=\"top\">\n  <h1>Boîte à outils Fourmizzz<\/h1>\n  <p class=\"intro\">Un seul script (version 1.18.1), seize modules à activer selon tes besoins. Cette page montre, module par module, ce qui apparaît dans le jeu une fois le script installé. Les maquettes utilisent des chiffres d'exemple.<\/p>\n  <div class=\"legend\"><span class=\"swatch\" aria-hidden=\"true\"><\/span><span>Les pointillés orange marquent ce que le script ajoute à l'écran.<\/span><\/div>\n  <nav class=\"idx\" aria-label=\"Modules\"><b style=\"flex-basis:100%;margin-top:6px\">Ressources et ponte<\/b><a href=\"#previsions\">Prévisions<\/a><a href=\"#auto\">Validation auto<\/a><a href=\"#ponte\">Pontes<\/a><a href=\"#tableau-bord\">Tableau de bord + horloge<\/a><b style=\"flex-basis:100%;margin-top:6px\">Espionnage<\/b><a href=\"#traceur\">Traceur<\/a><a href=\"#profiler\">Profiler<\/a><b style=\"flex-basis:100%;margin-top:6px\">Combat, chasse et armée<\/b><a href=\"#arrivees\">Arrivées<\/a><a href=\"#analyseur-chasse\">Analyseur de chasse<\/a><a href=\"#analyse-rc\">Analyse RC et bilan TdC<\/a><a href=\"#export-tdc\">Export des chasses<\/a><a href=\"#replacer-armee\">Replacer l’armée<\/a><a href=\"#export\">Exporter armée<\/a><a href=\"#chasseurs\">Chasseurs<\/a><b style=\"flex-basis:100%;margin-top:6px\">Alliance et messages<\/b><a href=\"#chaine-tdc\">Création chaîne TdC<\/a><a href=\"#sujets-membres\">Préparation de guerre<\/a><a href=\"#barre-outils\">Mise en forme<\/a><a href=\"#replier-colonies\">Replier les colonies<\/a><b style=\"flex-basis:100%;margin-top:6px\">Développement<\/b><a href=\"#inspecteur\">Inspecteur de page<\/a><b style=\"flex-basis:100%;margin-top:6px\">Réglages<\/b><a href=\"#menu\">Menu Outils<\/a><\/nav>\n<\/header>\n\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Ressources et ponte<\/h2><section class=\"mod\" id=\"previsions\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">PREVISIONS<\/span><\/div>\n    <h2>Prévisions de ressources<\/h2>\n    <p class=\"lead\">Te prévient avant la famine ou le débordement d'un entrepôt, calcule quand tu pourras payer une amélioration, et règle tes ouvrières sur tout le terrain de chasse. Au Laboratoire, un encadré compare aussi la rentabilité d’un niveau d’Armes ou de Bouclier avec la ponte.<\/p>\n    <p class=\"where\"><b>Où :<\/b> en-tête sur toutes les pages, puis Construction, Laboratoire et Ressources.<\/p>\n  <\/div>\n\n  <div class=\"shots\">\n    <figure><div class=\"hdr\" role=\"img\" aria-label=\"En-tête du jeu : +749 596 549 976 / jour\">\n<div class=\"hdr-t\">S1 darkfourmis<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-ant\"/><\/svg>1 891 215 247<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-apple\"/><\/svg>192 350 545 107 643<\/div>\n<div class=\"bar\"><i style=\"width:52%\"><\/i><\/div>\n<div class=\"hdr-b added \">+749 596 549 976 / jour<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-log\"/><\/svg>101 533 094 459 007<\/div>\n<div class=\"bar mat\"><i style=\"width:6%\"><\/i><\/div>\n<\/div><figcaption><b>En-tête, situation normale.<\/b> Le solde de nourriture par jour remplace l'ancien « Solde : … ». Survole-le pour le détail (récolte, champignonnière, armée, chasses de retour).<\/figcaption><\/figure>\n    <figure><div class=\"hdr\" role=\"img\" aria-label=\"En-tête du jeu : Famine dans 3 h 20\">\n<div class=\"hdr-t\">S1 darkfourmis<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-ant\"/><\/svg>1 891 215 247<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-apple\"/><\/svg>192 350 545 107 643<\/div>\n<div class=\"bar\"><i style=\"width:6%\"><\/i><\/div>\n<div class=\"hdr-b added danger\">Famine dans 3 h 20<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-log\"/><\/svg>101 533 094 459 007<\/div>\n<div class=\"bar mat\"><i style=\"width:6%\"><\/i><\/div>\n<\/div><figcaption><b>Famine proche.<\/b> Rouge sous 6 h, orange sous 24 h. Passe la souris dessus pour voir l'heure exacte.<\/figcaption><\/figure>\n    <figure><div class=\"hdr\" role=\"img\" aria-label=\"En-tête du jeu : Entrepôt plein dans 1 j 4 h\">\n<div class=\"hdr-t\">S1 darkfourmis<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-ant\"/><\/svg>1 891 215 247<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-apple\"/><\/svg>192 350 545 107 643<\/div>\n<div class=\"bar\"><i style=\"width:96%\"><\/i><\/div>\n<div class=\"hdr-b added warning\">Entrepôt plein dans 1 j 4 h<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-log\"/><\/svg>101 533 094 459 007<\/div>\n<div class=\"bar mat\"><i style=\"width:6%\"><\/i><\/div>\n<\/div><figcaption><b>Entrepôt plein.<\/b> Même alerte sous la jauge de matériaux. Il faut avoir ouvert Construction une fois pour que le script connaisse la capacité.<\/figcaption><\/figure>\n  <\/div>\n\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"amel\"><div>\n        <h4>Entrepôt de Nourriture<\/h4>\n        <p style=\"margin:0\">Capacité actuelle : 250 000 000 000<\/p>\n        <div class=\"cost\" style=\"margin-top:6px\"><span><svg class=\"ic\"><use href=\"#i-apple\"/><\/svg>180 000 000 000<\/span><span><svg class=\"ic\"><use href=\"#i-log\"/><\/svg>90 000 000 000<\/span><\/div>\n        <div class=\"soon added\">⏳ Disponible dans 2 h 15 (aujourd'hui 14 h 05) · manque 1 200 000 matériaux<\/div>\n      <\/div><\/div><\/div>\n      <figcaption><b>Construction et Laboratoire.<\/b> Sous chaque amélioration que tu ne peux pas encore payer, le script indique quand ce sera possible.<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"tablewrap\"><table class=\"ref\">\n        <tr><th>Message<\/th><th>Sens<\/th><\/tr>\n        <tr><td>⏳ Disponible dans …<\/td><td>Heure estimée d'après tes récoltes, la champignonnière et l'armée<\/td><\/tr>\n        <tr><td>Il manque X ouvrières<\/td><td>Le coût en ouvrières dépasse ce que tu possèdes<\/td><\/tr>\n        <tr><td>Entrepôt trop petit (capacité …)<\/td><td>Le coût dépasse la capacité de l'entrepôt<\/td><\/tr>\n        <tr><td>Jamais au rythme actuel<\/td><td>Ton solde ne permettra pas de payer<\/td><\/tr>\n      <\/table><\/div>\n      <figcaption>Les quatre messages possibles.<\/figcaption>\n    <\/figure>\n  <\/div>\n\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><h3>Récoltes<\/h3>\n        <p><b>51% du terrain est exploité<\/b> : 171 569 027 ouvrières travaillent sur 333 521 747cm²<\/p>\n        <div class=\"fields\"><label><svg class=\"ic\"><use href=\"#i-apple\"/><\/svg>Ouvrières nourriture <span class=\"val\">0<\/span><\/label>\n        <label><svg class=\"ic\"><use href=\"#i-log\"/><\/svg>Ouvrières matériaux <span class=\"val\">171 569 027<\/span><\/label><span class=\"btn\" style=\"justify-self:start\">Valider<\/span><\/div><\/div>\n      <figcaption><b>Avant.<\/b> Une partie du terrain reste inexploitée.<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"game\"><h3>Récoltes<\/h3>\n        <p><b>100% du terrain est exploité<\/b> : 333 521 747 ouvrières travaillent sur 333 521 747cm²<\/p>\n        <div class=\"fields\"><label><svg class=\"ic\"><use href=\"#i-apple\"/><\/svg>Ouvrières nourriture <span class=\"val\">0<\/span><\/label>\n        <label><svg class=\"ic\"><use href=\"#i-log\"/><\/svg>Ouvrières matériaux <span class=\"val added\">333521747<\/span><\/label><span class=\"btn press\" style=\"justify-self:start\">Valider<\/span><\/div><\/div>\n      <figcaption><b>Après.<\/b> À l'ouverture de la page Ressources, le champ matériaux se remplit seul (sans espaces) et « Valider » est cliqué 1 seconde plus tard.<\/figcaption>\n    <\/figure>\n  <\/div>\n\n  <ul class=\"notes\">\n    <li>Le nombre d'ouvrières en matériaux vaut la taille du terrain, moins les ouvrières en nourriture, sans dépasser les ouvrières que tu possèdes.<\/li>\n    <li>Les alertes de l'en-tête n'apparaissent que si l'événement tombe dans les 30 prochains jours. Sinon, c'est le solde par jour qui s'affiche.<\/li>\n    <li>Si le jeu affiche déjà une horloge dans le coût d'une amélioration, le script n'écrit que l'heure (« Disponible demain 08 h 30 ») sans le « dans … ».<\/li>\n    <li>La capacité des entrepôts est lue dans Construction et mise à jour à chaque visite de Construction ou de Laboratoire.<\/li>\n    <li>Garde-fou : « Valider » n'est jamais cliqué deux fois de suite pour la même valeur en moins de 10 secondes.<\/li>\n    <li>Le bandeau « Compte + » est décalé de 22 pixels pour ne plus cacher la ligne du terrain.<\/li>\n    <li>Réglages en haut du module : <code>AUTO_VALIDER<\/code> (false pour valider toi-même), <code>DELAI_VALIDATION<\/code>, <code>DECALAGE_COMPTE_PLUS<\/code>.<\/li>\n  <\/ul>\n<\/section>\n<section class=\"mod\" id=\"auto\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">AUTO-OUVRIERES<\/span><\/div><h2>Validation auto des ouvrières<\/h2><p class=\"lead\">Clique « Valider » à ta place après avoir rempli les ouvrières. Désactivé par défaut : vérifie que les règles du jeu l’autorisent.<\/p><p class=\"where\"><b>Où :<\/b> page Ressources.<\/p><\/div><\/section>\n<section class=\"mod\" id=\"ponte\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">PONTE<\/span><\/div><h2>Pontes<\/h2><p class=\"lead\">Te prévient de la fin de tes pontes et t’aide à les calculer.<\/p><p class=\"where\"><b>Où :<\/b> sous le bandeau et page de la Reine.<\/p><\/div><ul class=\"notes\"><li>Le décompte apparaît à moins de 48 h de la fin, puis « Pontes finies ! Relancer ».<\/li><li>L’heure de fin est relevée à chaque passage sur la page de la Reine.<\/li><li>Sur cette page, écris une durée (ex. « 1j 12h ») dans la case du temps : le nombre d’unités se remplit tout seul.<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"tableau-bord\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">TABLEAU-BORD<\/span><\/div><h2>Tableau de bord + horloge<\/h2><p class=\"lead\">Affiche ce qui est en cours : ponte, construction, recherche, chasse, attaques et convois, avec le temps restant. Ajoute aussi une horloge HH:MM:SS réglable sous le bandeau.<\/p><p class=\"where\"><b>Où :<\/b> tableau de bord dans la boîte « Compte + » ; horloge sous le bandeau, à ras du cadre à droite. L’horloge et le tableau de bord partagent le même interrupteur dans Outils.<\/p><ul class=\"notes\"><li>L’engrenage de l’horloge permet de régler le décalage en millisecondes par pas de 100 ms, de saisir une valeur précise ou de remettre à zéro.<\/li><li>Tu peux masquer l’horloge depuis ses réglages ; elle disparaît alors complètement ; l’entrée « Horloge » du menu Fourmilière la fait revenir.<\/li><\/ul><\/div><\/section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Espionnage<\/h2><section class=\"mod\" id=\"traceur\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">TRACEUR<\/span><\/div><h2>Traceur<\/h2><p class=\"lead\">Suit les joueurs et les alliances à partir des exports officiels du jeu.<\/p><p class=\"where\"><b>Où :<\/b> menu Communauté, entrée « Traceur ».<\/p><\/div><ul class=\"notes\"><li><b>Mouvements<\/b> : variations de terrain et de trophées, filtrables par joueur et par alliance.<\/li><li><b>Vacances / bannis<\/b> : qui est en vacances ou banni, et les nouveaux bannis.<\/li><li><b>Alliance<\/b> : évolution d’une alliance dans le temps.<\/li><li>L’onglet Profiler est ajouté par le module du même nom.<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"profiler\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">PROFILER<\/span><\/div><h2>Profiler<\/h2><p class=\"lead\">Saisis un pseudo puis « Analyser » : le script croise les données du Traceur et de la page ouverte pour dégager les habitudes d’un joueur, et prépare un texte à copier dans un sujet de guerre.<\/p><p class=\"where\"><b>Où :<\/b> menu Communauté, « Traceur », onglet Profiler.<\/p><\/div><ul class=\"notes\"><li>Les habitudes affichées sont des estimations : plus il y a de données, plus elles sont fiables.<\/li><\/ul><\/section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Combat, chasse et armée<\/h2><section class=\"mod\" id=\"arrivees\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">ARRIVEES<\/span><\/div>\n    <h2>Arrivées et lieu des attaques<\/h2>\n    <p class=\"lead\">Ajoute à chaque attaque en cours le lieu visé et l'heure exacte d'arrivée, et à chaque chasse son heure de retour.<\/p>\n    <p class=\"where\"><b>Où :<\/b> partout où le jeu liste tes attaques et tes chasses en cours.<\/p>\n  <\/div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"chatline\"><span>Vous allez attaquer <b>marneus-calgar<\/b> (TRAK) dans 53 minutes 38 secondes - <u>Annuler<\/u>\n      <span class=\"added\" style=\"color:var(--g-brown);font-weight:700;font-size:.9em;padding:1px 3px\"> [Terrain de chasse] · arrive le 26 nov. à 10h53m38s (RC 10h54)<\/span><\/span><\/div><\/div>\n      <figcaption><b>Attaque.<\/b> Lieu visé, date d'arrivée à la seconde, et heure du rapport de combat (RC), qui tombe à la minute suivante. Un renfort affiche « arrivent ».<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"game\"><div class=\"chatline\"><span>Vos fourmis vont conquérir 4 120 000 cm² dans 3 h 41 min\n      <span class=\"added\" style=\"color:var(--g-brown);font-weight:700;font-size:.9em;padding:1px 3px\"> 13h41m22s · RC 13h42<\/span><\/span><\/div><\/div>\n      <figcaption><b>Chasse.<\/b> Heure de retour et heure du rapport.<\/figcaption>\n    <\/figure>\n  <\/div>\n  <ul class=\"notes\">\n    <li>Le lieu est mémorisé au moment où tu envoies l'attaque. Une attaque lancée avant l'installation ou depuis un autre appareil s'affiche sans lieu.<\/li>\n    <li>Les données sont gardées dans ton navigateur, séparément pour chaque joueur.<\/li>\n  <\/ul>\n<\/section>\n<section class=\"mod\" id=\"analyseur-chasse\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">ANALYSEUR-CHASSE<\/span><\/div>\n    <h2>Analyseur de chasse<\/h2>\n    <p class=\"lead\">Transforme tes rapports de chasse en bilan chiffré : pertes, XP, terrain conquis, nourriture, niveaux estimés d'armes et de bouclier.<\/p>\n    <p class=\"where\"><b>Où :<\/b> messagerie, sur les messages « chasseuses ont conquis ». Le script ne fait aucune action de jeu.<\/p>\n  <\/div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"msgrow\"><span>Vos chasseuses ont conquis 4 120 000 cm²<\/span><span class=\"gold added\">Analyser la chasse<\/span><\/div><\/div>\n      <figcaption><b>1. Le bouton.<\/b> Un clic ouvre le message, charge tous les « messages précédents » (une chasse par expédition) puis lance l'analyse.<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"panel\" role=\"img\" aria-label=\"Panneau d'analyse de chasse avec chiffres d'exemple\">\n        <div class=\"pt\">Analyse de chasse<\/div>\n        <div style=\"text-align:center;margin:4px 0\">Niveau TdP (Ponte + Couveuse + Solarium ; 0 = HB) <span class=\"num\">45<\/span><br><small>Ponte 20 + Couveuse 14 + Solarium 11 = 45<\/small><\/div>\n        <div class=\"bloc\"><b>3 chasse(s) analysée(s)<\/b><br>Niveaux estimés d'après les rapports : Armes <b>24<\/b>, Bouclier <b>31<\/b><\/div>\n        <div class=\"cards\">\n          <div><span>Fourmis envoyées<\/span><b>1 200 000<\/b><\/div><div><span>Fourmis perdues<\/span><b>38 400<\/b><\/div><div><span>Ennemis tués<\/span><b>2 950 000<\/b><\/div>\n          <div><span>Montées d'XP<\/span><b>61 200<\/b><\/div><div><span>Terrain conquis (cm²)<\/span><b>4 120 000<\/b><\/div><div><span>Nourriture<\/span><b>9 850 000<\/b><\/div><div><span>Temps de ponte perdu<\/span><b>2 j 3 h 12 min<\/b><\/div>\n        <\/div>\n        <table><tr><th>Évolution nette (HB)<\/th><th>Valeur<\/th><\/tr>\n        <tr><td>Vie<\/td><td><span class=\"neg\">−118 400<\/span><\/td><\/tr><tr><td>Attaque<\/td><td><span class=\"pos\">+52 300<\/span><\/td><\/tr><tr><td>Défense<\/td><td><span class=\"neg\">−9 800<\/span><\/td><\/tr><\/table>\n      <\/div>\n      <figcaption><b>2. Le panneau.<\/b> Bilan global, tableau d'évolution nette, tableau par unité (envoyées, perdues, après chasse), puis le détail de chaque chasse en dépliant sa ligne. Boutons : Fermer, Modifier la saisie, Nouvelle analyse.<\/figcaption>\n    <\/figure>\n  <\/div>\n  <ul class=\"notes\">\n    <li>Le niveau TdP est la somme de la Technique de ponte (Laboratoire), de la Couveuse et du Solarium (Construction). Il est lu tout seul à la première ouverture du panneau ; « Relire mes niveaux » le met à jour, et tu peux aussi le saisir à la main.<\/li>\n    <li>Le temps de ponte perdu tient compte du TdP. Les niveaux d'armes et de bouclier sont estimés sur la chasse où tes pertes sont les plus lourdes.<\/li>\n    <li>Si le titre annonce plus d'expéditions que le texte n'en contient, un avertissement signale un bilan partiel.<\/li>\n    <li>Tu peux aussi coller un ou plusieurs rapports dans la zone de texte du panneau.<\/li>\n  <\/ul>\n<\/section>\n<section class=\"mod\" id=\"analyse-rc\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">ANALYSE-RC<\/span><\/div><h2>Analyse RC et bilan TdC<\/h2><p class=\"lead\">Analyse tes rapports de combat (RC) et fait le bilan des terrains de chasse (TdC) pris et perdus.<\/p><p class=\"where\"><b>Où :<\/b> menu Alliance → « Analyse ».<\/p><\/div><ul class=\"notes\"><li><b>Analyse RC<\/b> : colle un ou plusieurs rapports complets puis « Analyser le texte collé », ou utilise « Analyser la page » sur le forum et la messagerie.<\/li><li>Dans la messagerie, ouvre d’abord les conversations à analyser.<\/li><li>« Copier le bilan » prépare le texte à partager ; « ? Aide » explique les sigles et les niveaux estimés.<\/li><li>L’engrenage règle le niveau maximal recherché (55 par défaut). Une valeur élevée ralentit l’analyse.<\/li><li><b>Bilan TdC<\/b> (onglet disponible sur le forum) : terrain pris, perdu et bilan net du sujet ouvert. Décoche un post pour l’exclure.<\/li><li>Un post qui contient une conversation privée copiée est ignoré.<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"export-tdc\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">EXPORT-TDC<\/span><\/div><h2>Export des chasses<\/h2><p class=\"lead\">Envoie les lignes RETOURS POSTES et HISTORIQUE vers ta feuille de calcul.<\/p><p class=\"where\"><b>Où :<\/b> sujet du forum d’alliance, bouton « Exporter chasses » à côté de « Répondre ».<\/p><\/div><ul class=\"notes\"><li>Au premier clic, saisis l’adresse Apps Script et la clé.<\/li><li>Maj+clic pour les changer (sur ordinateur).<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"replacer-armee\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">REPLACER-ARMEE<\/span><\/div>\n    <h2>Replacer l'armée<\/h2>\n    <p class=\"lead\">Un clic pour remettre ton armée en « antisonde » : tout part en Loge, puis quelques unités de ta plus petite unité reviennent au Dôme et au Terrain de chasse.<\/p>\n    <p class=\"where\"><b>Où :<\/b> page Armée, juste sous le titre « Troupes en Garnison ». Ce module reprend la fonction « Replacer l'armée » d'Outiiil.<\/p>\n  <\/div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><h3 style=\"text-align:center;font-style:normal;color:var(--g-text)\">Troupes en Garnison<\/h3>\n        <div class=\"ctl added\" style=\"padding:4px\">Terrain <span class=\"num\">1<\/span> Dôme <span class=\"num\">10000000<\/span> <span class=\"btn\" style=\"background:#e8e8e8;color:#222;border-color:#0003\">Replacer l'armée<\/span><\/div>\n        <table class=\"army\"><tr><th><\/th><th>Terrain<\/th><th>Dôme<\/th><th>Loge<\/th><\/tr>\n        <tr class=\"on\"><td>JSN<\/td><td><\/td><td><\/td><td><b>20 000 000<\/b><\/td><\/tr><\/table><\/div>\n      <figcaption><b>Avant.<\/b> Toute l'armée est en Loge. Les deux champs donnent le nombre d'unités à laisser au Terrain et au Dôme.<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"game\"><h3 style=\"text-align:center;font-style:normal;color:var(--g-text)\">Troupes en Garnison<\/h3>\n        <div class=\"ctl\" style=\"padding:4px\">Terrain <span class=\"num\">1<\/span> Dôme <span class=\"num\">10000000<\/span> <span class=\"btn\" style=\"background:#e8e8e8;color:#222;border-color:#0003\">Replacer l'armée<\/span><\/div>\n        <table class=\"army\"><tr><th><\/th><th>Terrain<\/th><th>Dôme<\/th><th>Loge<\/th><\/tr>\n        <tr class=\"on\"><td>JSN<\/td><td><b class=\"added\">1<\/b><\/td><td><b class=\"added\">9 377 424<\/b><\/td><td><b>10 622 575<\/b><\/td><\/tr><\/table><\/div>\n      <figcaption><b>Après.<\/b> La page se recharge toute seule. Le Dôme reçoit un peu moins que demandé (entre 90 % et 100 %), ce qui évite un chiffre toujours identique.<\/figcaption>\n    <\/figure>\n  <\/div>\n  <ul class=\"notes\">\n    <li>Le script choisit lui-même l'unité : la plus petite que tu possèdes (par exemple la JSN).<\/li>\n    <li>Les deux champs sont mémorisés dans ton navigateur, par appareil. Au départ : 1 au Terrain, 0 au Dôme.<\/li>\n    <li>Si tu as moins d'unités que Terrain + Dôme, le script met 30 % de ton stock au Dôme et 1 au Terrain.<\/li>\n    <li>Si l'armée est déjà bien placée, le bouton le dit et n'envoie rien. Si le jeu refuse un déplacement, son message s'affiche à côté des champs et la page ne se recharge pas.<\/li>\n    <li>Réglages en haut du module : <code>DEFAUT_TERRAIN<\/code>, <code>DEFAUT_DOME<\/code> (valeurs de départ des champs) et <code>DEBUG<\/code> (true pour voir le détail des échanges avec le jeu).<\/li>\n  <\/ul>\n<\/section>\n<section class=\"mod\" id=\"export\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">EXPORT-ARMEE<\/span><\/div><h2>Exporter armée<\/h2><p class=\"lead\">Prépare un texte prêt à coller avec ton armée par lieu, tes niveaux d’Armes et de Bouclier et les statistiques.<\/p><p class=\"where\"><b>Où :<\/b> page Armée, bouton « Exporter armée ».<\/p><\/div><ul class=\"notes\"><li>Clique sur « Copier » dans la fenêtre pour mettre le texte dans le presse-papiers.<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"chasseurs\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">CHASSEURS<\/span><\/div><h2>Chasseurs<\/h2><p class=\"lead\">Lit le sujet de la chaîne TdC et t’aide à flooder.<\/p><p class=\"where\"><b>Où :<\/b> menu Alliance → « Chasseurs », puis pages Armée et Attaquer.<\/p><\/div><ul class=\"notes\"><li><b>Page Membres<\/b> : en rouge les chasseurs rentrés de chasse, en vert ceux à flooder au-dessus de toi, numérotés dans l’ordre. Des icônes signalent qui est à portée.<\/li><li><b>Multiflood<\/b> : liste les cibles à portée, calcule les trajets selon ta vitesse d’attaque, puis envoie les attaques l’une après l’autre, avec pause, reprise et récapitulatif.<\/li><li><b>Page Armée<\/b> : total des troupes et statistiques.<\/li><li><b>Page Attaquer<\/b> : « Lanceur de Flood » (quatre méthodes, antisonde), « Sonder » et « Synchroniser », qui attend le bon moment pour que l’arrivée tombe sur une minute pile.<\/li><li>Le multiflood, « Flooder », « Sonder » et « Synchroniser » envoient de vraies attaques.<\/li><\/ul><\/section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Alliance et messages<\/h2><section class=\"mod\" id=\"chaine-tdc\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">CHAINE-TDC<\/span><\/div><h2>Création chaîne TdC<\/h2><p class=\"lead\">Met à jour le récapitulatif de la chaîne à partir des messages postés depuis le précédent, puis le publie en réponse au sujet.<\/p><p class=\"where\"><b>Où :<\/b> sur le serveur s1, ouvre le sujet de la chaîne : le bouton « Chaîne TdC » apparaît dans le menu Alliance.<\/p><\/div><ul class=\"notes\"><li>Le script passe par la page Membres pour lire les terrains de chasse, puis revient sur le sujet.<\/li><li>Une fenêtre résume les changements (lancements, retours, migrations, doublons, archives). <b>Après « OK », le message est publié<\/b> ; « Annuler » ne publie rien.<\/li><li>Le sujet doit contenir un récapitulatif avec les rubriques Chasseurs, Passeurs haut, Passeurs bas et « Floodez les personnes au-dessus de vous ».<\/li><li>Une chasse passe dans « Retours postés » quand son auteur l’annonce, ou quand sa date est passée et que son terrain dépasse 60 % de la quantité. Les retours de plus de 14 jours vont dans l’historique.<\/li><li>Une ligne de récapitulatif mal écrite arrête la mise à jour et s’affiche en erreur.<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"sujets-membres\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">SUJETS-MEMBRES<\/span><\/div>\n    <h2>Préparation de guerre<\/h2>\n    <p class=\"lead\">Crée d'un coup un sujet de forum par membre de l'alliance, avec un modèle prêt à remplir.<\/p>\n    <p class=\"where\"><b>Où :<\/b> dans une section du forum où tu peux créer des sujets, à gauche de la bulle.<\/p>\n  <\/div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"forumbar\"><span class=\"added\" style=\"background:#fff\"><svg style=\"width:20px;height:20px\"><use href=\"#i-swords\"/><\/svg><\/span><span><svg><use href=\"#i-bubble\"/><\/svg><\/span><span>?<\/span><span><svg><use href=\"#i-wrench\"/><\/svg><\/span><\/div><\/div>\n      <figcaption><b>1. Le bouton aux épées croisées.<\/b> Il demande le tag de l'alliance (proposé d'après le titre de la page), lit sa liste de membres, puis propose :<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"dlg\" role=\"img\" aria-label=\"Fenêtre de confirmation avec la liste des sujets à créer\">12 membres trouvés pour \"TRAK\".<br>9 sujets à créer :<br><br>Alpha, Bravo, Charlie, Delta, Echo, Foxtrot, Golf, Hotel, India<br><br>Continuer ?<div class=\"ok\"><span>Annuler<\/span><span class=\"pri\">OK<\/span><\/div><\/div>\n      <div class=\"dlg\" role=\"img\" aria-label=\"Seconde fenêtre : autoriser la modification du premier message\" style=\"margin-top:12px\">Voulez-vous permettre à tous de modifier le premier message de chaque sujet créé ?<br><br>OK = Oui (coche la case)<br>Annuler = Non (laisse décoché)<div class=\"ok\"><span>Annuler<\/span><span class=\"pri\">OK<\/span><\/div><\/div>\n      <figcaption><b>2. Confirmations.<\/b> Une première fenêtre liste les sujets à créer (les membres qui ont déjà un sujet sont ignorés), une seconde demande si tout le monde peut modifier le premier message. Le bouton affiche l'avancement (4/9) pendant la création.<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"game\"><p style=\"margin:0 0 6px\"><b>Titre :<\/b> Alpha (OSD: / OSL: )<\/p>\n      <div class=\"out\" style=\"white-space:pre-line\">[player]Alpha[/player]\nOSD :\nOSL :\nTDP :\nArmes :\nBouclier :\nVA :\nVC :\nArmée :<\/div><\/div>\n      <figcaption><b>3. Le sujet créé.<\/b> Un titre et un premier message modèles, à compléter ensuite. À la fin, une fenêtre indique le nombre de sujets créés et la page se recharge. En cas d'erreur, la création s'arrête sur le membre concerné.<\/figcaption>\n    <\/figure>\n  <\/div>\n<\/section>\n<section class=\"mod\" id=\"barre-outils\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">BARRE-OUTILS<\/span><\/div>\n    <h2>Mise en forme des messages<\/h2>\n    <p class=\"lead\">Ajoute la barre de mise en forme du Compte+ au chat, aux nouveaux messages et aux réponses de la messagerie.<\/p>\n    <p class=\"where\"><b>Où :<\/b> chat d'alliance et général, nouveau message, réponse dans une conversation. La barre ne s'affiche pas si tu as déjà le Compte+ ou Outiiil.<\/p>\n  <\/div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"tb added\" style=\"padding:3px\"><span class=\"sw\" title=\"Couleur\"><\/span><label><input type=\"checkbox\" checked disabled> auto<\/label>\n<span class=\"tbtn\"><b>B<\/b><\/span><span class=\"tbtn\" style=\"font:italic 700 14px Georgia,serif\">I<\/span><span class=\"tbtn\" style=\"text-decoration:underline\">U<\/span>\n<span class=\"tbtn\"><svg><use href=\"#i-img\"/><\/svg><\/span><span class=\"tbtn\"><svg><use href=\"#i-link\"/><\/svg><\/span>\n<span class=\"tbtn\"><svg><use href=\"#i-person\"/><\/svg><\/span><span class=\"tbtn\"><svg><use href=\"#i-group\"/><\/svg><\/span>\n<span class=\"tbtn\">&#10077;<\/span><span class=\"tbtn\">&#8801;<\/span><\/div><div class=\"ta\">Rendez-vous ce soir à 21 h pour le TDC<\/div><\/div>\n      <figcaption><b>Chat d'alliance.<\/b> La case « auto » colorie chaque message envoyé avec la couleur choisie. La couleur est mémorisée.<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"game\"><div class=\"tb added\" style=\"padding:3px\"><span class=\"sw\" title=\"Couleur\"><\/span>\n<span class=\"tbtn\"><b>B<\/b><\/span><span class=\"tbtn\" style=\"font:italic 700 14px Georgia,serif\">I<\/span><span class=\"tbtn\" style=\"text-decoration:underline\">U<\/span>\n<span class=\"tbtn\"><svg><use href=\"#i-img\"/><\/svg><\/span><span class=\"tbtn\"><svg><use href=\"#i-link\"/><\/svg><\/span>\n<span class=\"tbtn\"><svg><use href=\"#i-person\"/><\/svg><\/span><span class=\"tbtn\"><svg><use href=\"#i-group\"/><\/svg><\/span>\n<span class=\"tbtn\">&#10077;<\/span><span class=\"tbtn\">&#8801;<\/span><\/div><div class=\"ta\">Bonjour, voici le rapport.<\/div><\/div>\n      <figcaption><b>Messagerie.<\/b> Sans « auto » : choisir une couleur entoure ta sélection (ou place le curseur entre les balises).<\/figcaption>\n    <\/figure>\n  <\/div>\n  <div class=\"tablewrap\"><table class=\"ref\">\n    <tr><th>Bouton<\/th><th>Insère<\/th><\/tr>\n    <tr><td>Gras / Italique / Souligné<br><span class=\"ex\">Ctrl+B / I / U<\/span><\/td><td><code>[b]<\/code> <code>[i]<\/code> <code>[u]<\/code><\/td><\/tr>\n    <tr><td>Image<\/td><td><code>[img]adresse[/img]<\/code><\/td><\/tr>\n    <tr><td>Lien<\/td><td><code>[url=adresse]texte[/url]<\/code><\/td><\/tr>\n    <tr><td>Pseudo / Alliance<\/td><td><code>[player]…[/player]<\/code> <code>[ally]…[/ally]<\/code><\/td><\/tr>\n    <tr><td>Citation / Centrer<\/td><td><code>[quote]…[/quote]<\/code> <code>[center]…[/center]<\/code><\/td><\/tr>\n    <tr><td>Couleur<\/td><td><code>[color=#cc0000]…[/color]<\/code><\/td><\/tr>\n  <\/table><\/div>\n<div class=\"shots\"><figure><div class=\"game\"><div class=\"forumbar\"><span class=\"gold\">Répondre<\/span><span class=\"gold added\">⬆ Premier post<\/span><\/div><\/div><figcaption><b>Premier post.<\/b> Dans un sujet du forum d’alliance, ce bouton à droite de « Répondre » remonte au premier message. Il reste disponible même avec le Compte+ ou Outiiil.<\/figcaption><\/figure><\/div><\/section>\n<section class=\"mod\" id=\"replier-colonies\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">REPLIER-COLONIES<\/span><\/div><h2>Replier les colonies<\/h2><p class=\"lead\">Sur le profil d’un joueur, cache la liste de ses colonies derrière un bouton.<\/p><p class=\"where\"><b>Où :<\/b> page Membre (profil), boîte « Informations », ligne « Colonies ».<\/p><\/div><ul class=\"notes\"><li>Le bouton « Afficher les N colonies » déplie la liste ; « Masquer les N colonies » la replie.<\/li><li>Réglage en haut du module : <code>SEUIL_COLONIES<\/code> (nombre minimal de colonies pour activer le repli).<\/li><\/ul><\/section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Développement<\/h2><section class=\"mod\" id=\"inspecteur\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">INSPECTEUR<\/span><\/div><h2>Inspecteur de page<\/h2><p class=\"lead\">Copie les infos d’une page pour créer ou corriger un script : « Page », « Tout » ou « HTML » d’un élément. Désactivé par défaut.<\/p><p class=\"where\"><b>Où :<\/b> en bas à gauche de l’écran.<\/p><\/div><ul class=\"notes\"><li>Relis le texte copié avant de le partager : il peut contenir des données de ton compte.<\/li><\/ul><\/section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Réglages<\/h2><section class=\"mod\" id=\"menu\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">MENU<\/span><\/div><h2>Menu Outils<\/h2><p class=\"lead\">Active ou désactive chaque module, affiche la version et cette aide.<\/p><p class=\"where\"><b>Où :<\/b> icône « Outils » du bandeau.<\/p><\/div><ul class=\"notes\"><li>Recharge la page après avoir coché ou décoché un module.<\/li><li>« Vérifier » compare avec la version sur GitHub ; « Mettre à jour » la télécharge (avec le Loader).<\/li><li>Le bouton ⓘ affiche la description d’un module.<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"mise-en-route\"><div class=\"mod-top\"><h2>Mise en route<\/h2><\/div><ol class=\"steps\"><li>Installe le script <b>Fourmizzz - Boîte à outils<\/b> dans Tampermonkey ou Userscripts.<\/li><li><b>Désactive les anciens scripts séparés<\/b> (Prévisions, Arrivées, Barre d’outils, Analyseur de chasse, Sujets par membre, Premier post, Chaîne TdC, Analyse (RC et Bilan TdC), Outils unifiés, Tableau de Bord, Profiler). Sinon tout s’affiche en double.<\/li><li>Recharge le jeu. Pour une correction ou un ajout, cite le nom du module.<\/li><\/ol><\/section>\n<footer>Maquettes illustratives : les écrans réels du jeu peuvent différer légèrement.<\/footer>\n<\/div>\n\n<\/body><\/html>";
+  const DOC_AIDE = "<!doctype html><html><head><meta charset=utf8><meta name=viewport content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}<\/style><\/head><body>\n\n<title>Boîte à outils Fourmizzz<\/title>\n<meta name=\"claude:viewport-fit-sides\" content=\"cover\">\n\n\n<style>\n:root{\n  --bg:#efeee5; --surface:#fbfaf3; --fg:#25251c; --muted:#62614d; --line:#d6d4c0;\n  --accent:#4d5a26; --accent-ink:#ffffff; --chip:#e4e3d0;\n  --g-parch:#d5c18b; --g-parch-edge:#8e7a3c; --g-text:#1b1608; --g-olive:#4a4d3b; --g-olive-dk:#34362a;\n  --g-light:#ecead2; --g-red:#b5341c; --g-added:#e8830c; --g-brown:#7a3b00; --g-blue:#3b82f6;\n  --g-danger:#ff6a57; --g-warn:#ffb347; --g-pos:#1e5c12; --g-neg:#9c0f20;\n  --display:\"Space Grotesk\",\"Helvetica Neue\",Arial,sans-serif; --text:\"Inter\",system-ui,-apple-system,\"Segoe UI\",sans-serif; --mono:\"IBM Plex Mono\",ui-monospace,Menlo,Consolas,monospace;\n}\n@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"]){\n  --bg:#161711; --surface:#20211a; --fg:#ecebdc; --muted:#a9a892; --line:#383a2c; --accent:#b4c76a; --accent-ink:#1a1d0c; --chip:#2c2e22; color-scheme:dark}}\n:root[data-theme=\"dark\"]{\n  --bg:#161711; --surface:#20211a; --fg:#ecebdc; --muted:#a9a892; --line:#383a2c; --accent:#b4c76a; --accent-ink:#1a1d0c; --chip:#2c2e22; color-scheme:dark}\n*{box-sizing:border-box}\nbody{background:var(--bg);color:var(--fg);font:16px/1.6 var(--text);margin:0;\n  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}\n.wrap{max-width:960px;margin:0 auto}\nheader.top{padding-block:44px 28px;display:grid;gap:16px}\nh1{font:600 clamp(30px,7vw,48px)/1.08 var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}\n.intro{max-width:62ch;color:var(--muted);margin:0}\n.legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px;color:var(--muted)}\n.swatch{width:46px;height:18px;border:2px dashed var(--g-added);border-radius:4px;background:var(--surface)}\nnav.idx{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}\nnav.idx a{font:500 13px/1 var(--mono);text-decoration:none;color:var(--fg);background:var(--chip);padding:9px 12px;border-radius:6px;letter-spacing:.02em}\nnav.idx a:hover,nav.idx a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}\nsection.mod{border-top:1px solid var(--line);padding-block:40px;display:grid;gap:22px}\n.mod-top{display:grid;gap:10px}\n.mod-label{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font:500 13px/1 var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}\n.code{background:var(--accent);color:var(--accent-ink);padding:6px 9px;border-radius:5px;letter-spacing:.06em}\nh2{font:600 clamp(22px,4.6vw,30px)/1.15 var(--display);margin:0;text-wrap:balance}\n.lead{margin:0;max-width:64ch}\n.where{font-size:14px;color:var(--muted);margin:0}\n.where b{color:var(--fg);font-weight:600}\n.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:22px 20px;align-items:start}\n.shots.one{grid-template-columns:minmax(0,560px)}\nfigure{margin:0;display:grid;gap:9px;min-width:0}\nfigcaption{font-size:14px;color:var(--muted);max-width:52ch}\nfigcaption b{color:var(--fg);font-weight:600}\n.notes{margin:0;padding:0;list-style:none;display:grid;gap:8px;max-width:66ch}\n.notes li{padding-left:18px;position:relative;font-size:15px}\n.notes li::before{content:\"\";position:absolute;left:2px;top:.68em;width:7px;height:7px;border-radius:50%;background:var(--accent)}\ncode,.mono{font-family:var(--mono);font-size:.88em}\ncode{background:var(--chip);padding:2px 5px;border-radius:4px}\n.tablewrap{overflow-x:auto;max-width:100%}\ntable.ref{border-collapse:collapse;width:100%;font-size:14px;min-width:300px}\ntable.ref th,table.ref td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}\ntable.ref th{font:600 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}\n\n/* ---- maquettes : couleurs du jeu, identiques en clair et en sombre ---- */\n.game{background:var(--g-parch);color:var(--g-text);font:14px/1.45 Arial,Helvetica,sans-serif;padding:14px;border:1px solid var(--g-parch-edge);border-radius:8px;min-width:0}\n.game h3{font:700 italic 17px/1.2 Arial,sans-serif;color:var(--g-red);margin:0 0 6px}\n.game p{margin:0 0 8px}\n.added{outline:2px dashed var(--g-added);outline-offset:2px;border-radius:3px}\n.ex{font:500 11px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}\nsvg.ic{width:1.2em;height:1.2em;vertical-align:-.2em;flex:none}\n.hdr{background:var(--g-olive);color:var(--g-light);border-radius:8px;width:100%;max-width:290px;padding:0 0 12px;font:14px/1.3 Arial,sans-serif;box-shadow:0 2px 6px #0004;overflow:hidden}\n.hdr-t{background:var(--g-olive-dk);text-align:center;padding:7px 8px;font-size:17px;letter-spacing:.02em;margin-bottom:8px}\n.hdr-r{display:flex;align-items:center;gap:8px;padding:2px 14px}\n.hdr-r svg{width:26px;height:26px}\n.bar{height:6px;background:#2f3126;margin:2px 14px 4px;border-radius:2px}\n.bar i{display:block;height:100%;background:#c9473a;border-radius:2px}\n.bar.mat i{background:#b5651d}\n.hdr-b{margin:3px 14px 5px;font-size:12px;display:inline-block;padding:1px 3px;color:var(--g-light)}\n.hdr-b.danger{color:var(--g-danger);font-weight:700}\n.hdr-b.warning{color:var(--g-warn);font-weight:700}\n.amel{display:grid;gap:8px}\n.amel h4{margin:0 0 4px;font:700 15px/1.2 Arial,sans-serif}\n.amel .soon{color:var(--g-brown);font-weight:700;font-size:.9em;margin:6px 0 0;display:inline-block;padding:2px 3px}\n.cost{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}\n.cost span{display:inline-flex;align-items:center;gap:5px}\n.fields{background:#d9c78f;border:2px solid #b19a4b;padding:10px;display:grid;gap:8px;max-width:330px}\n.fields label{display:flex;align-items:center;gap:6px;font-size:13px}\n.fields .val{margin-left:auto;background:#fff;border-radius:6px;padding:3px 8px;min-width:104px;font-size:12px;text-align:left}\n.btn{display:inline-block;background:var(--g-blue);color:#fff;border-radius:999px;padding:4px 14px;font-size:13px;border:1px solid #fff9}\n.press{position:relative}\n.press::after{content:\"clic auto\";position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);font:500 11px/1 var(--mono);color:var(--g-brown);white-space:nowrap}\n.chatline{display:grid;gap:10px;font-size:14px}\n.tb{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-bottom:6px}\n.tb .sw{width:24px;height:22px;border-radius:3px;border:1px solid #0003;background:#cc0000}\n.tb .tbtn{min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;color:#30200d;font:700 14px Arial,sans-serif;padding:0 3px}\n.tb .tbtn svg{width:16px;height:16px}\n.tb .tbtn:nth-child(n){background:#0000000d}\n.tb label{font:12px Arial,sans-serif;color:#30200d;margin:0 4px;display:inline-flex;align-items:center;gap:3px}\n.ta{background:#fffbe9;border:1px solid var(--g-parch-edge);border-radius:4px;padding:8px;min-height:54px;font-size:14px}\n.out{font:12px/1.5 var(--mono);background:#0000001a;border-radius:4px;padding:7px 9px;word-break:break-all;color:var(--g-text)}\n.gold{display:inline-block;background:linear-gradient(180deg,#f5d99b,#c99b4e);color:#38240e;border:1px solid #88602c;border-radius:8px;padding:3px 10px;font:600 12px Arial,sans-serif}\n.msgrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}\n.panel{background:radial-gradient(ellipse at top,#ead4a0,transparent 80%),linear-gradient(145deg,#dfc28a,#bc9455);border:2px solid #88602c;border-radius:14px;padding:10px;color:#38240e;font:13px/1.4 Arial,sans-serif;min-width:0}\n.panel .pt{background:linear-gradient(180deg,#f4d58b,#d6a54b 48%,#b78330);border:1px solid #88602c;border-radius:30px;padding:6px 14px;text-align:center;font-weight:700;text-transform:uppercase;font-size:13px;margin-bottom:8px}\n.panel .bloc{background:#d3ac65;border-left:4px solid #69a849;border-radius:8px;padding:7px 9px;margin:6px 0}\n.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}\n.cards div{background:linear-gradient(150deg,#f3dba3,#d3ac65);border:1px solid #b89a5e;border-radius:8px;padding:6px 3px;text-align:center;display:grid;gap:2px;font-size:11px}\n.cards b{font-size:13px;overflow-wrap:anywhere}\n.panel table{width:100%;border-collapse:collapse;font-size:12px}\n.panel th,.panel td{border-bottom:1px solid #88602c;padding:4px 5px;text-align:right}\n.panel th:first-child,.panel td:first-child{text-align:left}\n.pos,.neg{display:inline-block;padding:1px 6px;border-radius:6px;background:#fff4d9;font-weight:700}\n.pos{color:var(--g-pos)}.neg{color:var(--g-neg)}\n.forumbar{display:flex;align-items:center;justify-content:flex-end;gap:5px;color:#30200d}\n.forumbar span{border:1px solid #30200d;padding:3px;display:inline-flex;min-width:26px;height:26px;align-items:center;justify-content:center;font-weight:700}\n.forumbar svg{width:18px;height:18px}\n.dlg{background:#f4f4f4;color:#111;border-radius:12px;padding:14px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 20px #0005;max-width:360px}\n.dlg .ok{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}\n.dlg .ok span{padding:4px 12px;border-radius:6px;background:#e1e1e1}\n.dlg .ok span.pri{background:var(--g-blue);color:#fff}\n.num{display:inline-block;background:#fff;color:#111;border-radius:6px;padding:2px 8px;min-width:64px;text-align:right;font-size:12px}\n.ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 8px;margin-bottom:10px;font-size:15px}\n.army{width:100%;border-collapse:collapse;font-size:13px;text-align:center}\n.army th{background:#c4ae6c;padding:5px 4px;font-weight:700}\n.army td{padding:4px}\n.army td:first-child{text-align:left;padding-left:8px;font-weight:700}\n.army tr.on td{background:#c9b574}\n.army td b{font-variant-numeric:tabular-nums}\n.stack{display:grid;gap:14px;min-width:0}\n.steps{display:grid;gap:14px;counter-reset:s;margin:0;padding:0;list-style:none;max-width:66ch}\n.steps li{counter-increment:s;padding-left:42px;position:relative}\n.steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font:600 15px/30px var(--display);text-align:center}\n.names{display:flex;flex-wrap:wrap;gap:8px}\n.names .code{font:500 13px/1 var(--mono)}\nfooter{border-top:1px solid var(--line);padding-block:28px 48px;color:var(--muted);font-size:14px}\n@media (prefers-reduced-motion:no-preference){nav.idx a{transition:background .15s}}\n@media (max-width:420px){.press::after{display:none}}\n<\/style>\n<svg width=\"0\" height=\"0\" style=\"position:absolute\" aria-hidden=\"true\"><defs>\n<symbol id=\"i-apple\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"14\" r=\"8\" fill=\"#d8261c\"/><path d=\"M12 6c0-3 2-4 4-4 0 3-2 4-4 4z\" fill=\"#3c8a2e\"/><\/symbol>\n<symbol id=\"i-log\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"8\" width=\"20\" height=\"9\" rx=\"4\" fill=\"#8a5a2b\"/><ellipse cx=\"20\" cy=\"12.5\" rx=\"2.5\" ry=\"4.5\" fill=\"#d9b27a\"/><\/symbol>\n<symbol id=\"i-ant\" viewBox=\"0 0 24 24\"><ellipse cx=\"6\" cy=\"14\" rx=\"4\" ry=\"3\" fill=\"#111\"/><ellipse cx=\"13\" cy=\"13\" rx=\"2.5\" ry=\"2\" fill=\"#111\"/><ellipse cx=\"18.5\" cy=\"11\" rx=\"3\" ry=\"2.5\" fill=\"#111\"/><path d=\"M5 17l-2 4M9 17l-1 5M14 15l1 6M18 14l3 5M20 9l2-4\" stroke=\"#111\" stroke-width=\"1.2\" fill=\"none\"/><\/symbol>\n<symbol id=\"i-swords\" viewBox=\"0 0 32 32\">\n<g stroke-linecap=\"round\"><line x1=\"5\" y1=\"5\" x2=\"17\" y2=\"17\" stroke=\"#000\" stroke-width=\"7.5\"/><line x1=\"15.5\" y1=\"22.5\" x2=\"22.5\" y2=\"15.5\" stroke=\"#000\" stroke-width=\"4.6\"/><line x1=\"20\" y1=\"20\" x2=\"25\" y2=\"25\" stroke=\"#000\" stroke-width=\"5\"/><circle cx=\"26.5\" cy=\"26.5\" r=\"3.6\" fill=\"#000\"/>\n<line x1=\"27\" y1=\"5\" x2=\"15\" y2=\"17\" stroke=\"#000\" stroke-width=\"7.5\"/><line x1=\"16.5\" y1=\"22.5\" x2=\"9.5\" y2=\"15.5\" stroke=\"#000\" stroke-width=\"4.6\"/><line x1=\"12\" y1=\"20\" x2=\"7\" y2=\"25\" stroke=\"#000\" stroke-width=\"5\"/><circle cx=\"5.5\" cy=\"26.5\" r=\"3.6\" fill=\"#000\"/>\n<line x1=\"5\" y1=\"5\" x2=\"17\" y2=\"17\" stroke=\"#e8262f\" stroke-width=\"4.5\"/><line x1=\"15.5\" y1=\"22.5\" x2=\"22.5\" y2=\"15.5\" stroke=\"#f0c64b\" stroke-width=\"2.2\"/><line x1=\"20\" y1=\"20\" x2=\"25\" y2=\"25\" stroke=\"#4a4a4a\" stroke-width=\"2.6\"/><circle cx=\"26.5\" cy=\"26.5\" r=\"2.2\" fill=\"#f0c64b\"/>\n<line x1=\"27\" y1=\"5\" x2=\"15\" y2=\"17\" stroke=\"#5594fa\" stroke-width=\"4.5\"/><line x1=\"16.5\" y1=\"22.5\" x2=\"9.5\" y2=\"15.5\" stroke=\"#f0c64b\" stroke-width=\"2.2\"/><line x1=\"12\" y1=\"20\" x2=\"7\" y2=\"25\" stroke=\"#4a4a4a\" stroke-width=\"2.6\"/><circle cx=\"5.5\" cy=\"26.5\" r=\"2.2\" fill=\"#f0c64b\"/><\/g><\/symbol>\n<symbol id=\"i-img\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M5 17l5-6 4 4 3-3 3 5z\" fill=\"currentColor\"/><\/symbol>\n<symbol id=\"i-link\" viewBox=\"0 0 24 24\"><path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/><\/symbol>\n<symbol id=\"i-person\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"8\" r=\"4\" fill=\"currentColor\"/><path d=\"M4 21c0-5 4-7 8-7s8 2 8 7z\" fill=\"currentColor\"/><\/symbol>\n<symbol id=\"i-group\" viewBox=\"0 0 24 24\"><circle cx=\"6\" cy=\"9\" r=\"3\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"7\" r=\"3.2\" fill=\"currentColor\"/><circle cx=\"18\" cy=\"9\" r=\"3\" fill=\"currentColor\"/><path d=\"M1 20c0-4 3-5.5 5-5.5s4 1.5 4 5.5zM9 20c0-4 2-6 3-6s5 2 5 6zM14 20c0-4 2-5.5 4-5.5s5 1.5 5 5.5z\" fill=\"currentColor\"/><\/symbol>\n<symbol id=\"i-bubble\" viewBox=\"0 0 24 24\"><path d=\"M4 5h16v11H11l-5 4v-4H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><\/symbol>\n<symbol id=\"i-wrench\" viewBox=\"0 0 24 24\"><path d=\"M14 3a5 5 0 0 0-4 7L3 17l4 4 7-7a5 5 0 0 0 7-4l-3 3-3-1-1-3z\" fill=\"currentColor\"/><\/symbol>\n<\/defs><\/svg>\n<div class=\"wrap\">\n<header class=\"top\">\n  <h1>Boîte à outils Fourmizzz<\/h1>\n  <p class=\"intro\">Un seul script (version 1.18.1), seize modules à activer selon tes besoins. Cette page montre, module par module, ce qui apparaît dans le jeu une fois le script installé. Les maquettes utilisent des chiffres d'exemple.<\/p>\n  <div class=\"legend\"><span class=\"swatch\" aria-hidden=\"true\"><\/span><span>Les pointillés orange marquent ce que le script ajoute à l'écran.<\/span><\/div>\n  <nav class=\"idx\" aria-label=\"Modules\"><b style=\"flex-basis:100%;margin-top:6px\">Ressources et ponte<\/b><a href=\"#previsions\">Prévisions<\/a><a href=\"#auto\">Validation auto<\/a><a href=\"#ponte\">Pontes<\/a><a href=\"#tableau-bord\">Tableau de bord + horloge<\/a><b style=\"flex-basis:100%;margin-top:6px\">Espionnage<\/b><a href=\"#traceur\">Traceur<\/a><a href=\"#profiler\">Profiler<\/a><b style=\"flex-basis:100%;margin-top:6px\">Combat, chasse et armée<\/b><a href=\"#arrivees\">Arrivées<\/a><a href=\"#analyseur-chasse\">Analyseur de chasse<\/a><a href=\"#analyse-rc\">Analyse RC et bilan TdC<\/a><a href=\"#export-tdc\">Export des chasses<\/a><a href=\"#replacer-armee\">Replacer l’armée<\/a><a href=\"#export\">Exporter armée<\/a><a href=\"#chasseurs\">Chasseurs<\/a><b style=\"flex-basis:100%;margin-top:6px\">Alliance et messages<\/b><a href=\"#chaine-tdc\">Création chaîne TdC<\/a><a href=\"#sujets-membres\">Préparation de guerre<\/a><a href=\"#barre-outils\">Mise en forme<\/a><a href=\"#replier-colonies\">Replier les colonies<\/a><b style=\"flex-basis:100%;margin-top:6px\">Développement<\/b><a href=\"#inspecteur\">Inspecteur de page<\/a><a href=\"#scanner\">Scanner de style<\/a><b style=\"flex-basis:100%;margin-top:6px\">Réglages<\/b><a href=\"#menu\">Menu Outils<\/a><\/nav>\n<\/header>\n\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Ressources et ponte<\/h2><section class=\"mod\" id=\"previsions\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">PREVISIONS<\/span><\/div>\n    <h2>Prévisions de ressources<\/h2>\n    <p class=\"lead\">Te prévient avant la famine ou le débordement d'un entrepôt, calcule quand tu pourras payer une amélioration, et règle tes ouvrières sur tout le terrain de chasse. Au Laboratoire, un encadré compare aussi la rentabilité d’un niveau d’Armes ou de Bouclier avec la ponte.<\/p>\n    <p class=\"where\"><b>Où :<\/b> en-tête sur toutes les pages, puis Construction, Laboratoire et Ressources.<\/p>\n  <\/div>\n\n  <div class=\"shots\">\n    <figure><div class=\"hdr\" role=\"img\" aria-label=\"En-tête du jeu : +749 596 549 976 / jour\">\n<div class=\"hdr-t\">S1 darkfourmis<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-ant\"/><\/svg>1 891 215 247<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-apple\"/><\/svg>192 350 545 107 643<\/div>\n<div class=\"bar\"><i style=\"width:52%\"><\/i><\/div>\n<div class=\"hdr-b added \">+749 596 549 976 / jour<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-log\"/><\/svg>101 533 094 459 007<\/div>\n<div class=\"bar mat\"><i style=\"width:6%\"><\/i><\/div>\n<\/div><figcaption><b>En-tête, situation normale.<\/b> Le solde de nourriture par jour remplace l'ancien « Solde : … ». Survole-le pour le détail (récolte, champignonnière, armée, chasses de retour).<\/figcaption><\/figure>\n    <figure><div class=\"hdr\" role=\"img\" aria-label=\"En-tête du jeu : Famine dans 3 h 20\">\n<div class=\"hdr-t\">S1 darkfourmis<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-ant\"/><\/svg>1 891 215 247<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-apple\"/><\/svg>192 350 545 107 643<\/div>\n<div class=\"bar\"><i style=\"width:6%\"><\/i><\/div>\n<div class=\"hdr-b added danger\">Famine dans 3 h 20<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-log\"/><\/svg>101 533 094 459 007<\/div>\n<div class=\"bar mat\"><i style=\"width:6%\"><\/i><\/div>\n<\/div><figcaption><b>Famine proche.<\/b> Rouge sous 6 h, orange sous 24 h. Passe la souris dessus pour voir l'heure exacte.<\/figcaption><\/figure>\n    <figure><div class=\"hdr\" role=\"img\" aria-label=\"En-tête du jeu : Entrepôt plein dans 1 j 4 h\">\n<div class=\"hdr-t\">S1 darkfourmis<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-ant\"/><\/svg>1 891 215 247<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-apple\"/><\/svg>192 350 545 107 643<\/div>\n<div class=\"bar\"><i style=\"width:96%\"><\/i><\/div>\n<div class=\"hdr-b added warning\">Entrepôt plein dans 1 j 4 h<\/div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-log\"/><\/svg>101 533 094 459 007<\/div>\n<div class=\"bar mat\"><i style=\"width:6%\"><\/i><\/div>\n<\/div><figcaption><b>Entrepôt plein.<\/b> Même alerte sous la jauge de matériaux. Il faut avoir ouvert Construction une fois pour que le script connaisse la capacité.<\/figcaption><\/figure>\n  <\/div>\n\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"amel\"><div>\n        <h4>Entrepôt de Nourriture<\/h4>\n        <p style=\"margin:0\">Capacité actuelle : 250 000 000 000<\/p>\n        <div class=\"cost\" style=\"margin-top:6px\"><span><svg class=\"ic\"><use href=\"#i-apple\"/><\/svg>180 000 000 000<\/span><span><svg class=\"ic\"><use href=\"#i-log\"/><\/svg>90 000 000 000<\/span><\/div>\n        <div class=\"soon added\">⏳ Disponible dans 2 h 15 (aujourd'hui 14 h 05) · manque 1 200 000 matériaux<\/div>\n      <\/div><\/div><\/div>\n      <figcaption><b>Construction et Laboratoire.<\/b> Sous chaque amélioration que tu ne peux pas encore payer, le script indique quand ce sera possible.<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"tablewrap\"><table class=\"ref\">\n        <tr><th>Message<\/th><th>Sens<\/th><\/tr>\n        <tr><td>⏳ Disponible dans …<\/td><td>Heure estimée d'après tes récoltes, la champignonnière et l'armée<\/td><\/tr>\n        <tr><td>Il manque X ouvrières<\/td><td>Le coût en ouvrières dépasse ce que tu possèdes<\/td><\/tr>\n        <tr><td>Entrepôt trop petit (capacité …)<\/td><td>Le coût dépasse la capacité de l'entrepôt<\/td><\/tr>\n        <tr><td>Jamais au rythme actuel<\/td><td>Ton solde ne permettra pas de payer<\/td><\/tr>\n      <\/table><\/div>\n      <figcaption>Les quatre messages possibles.<\/figcaption>\n    <\/figure>\n  <\/div>\n\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><h3>Récoltes<\/h3>\n        <p><b>51% du terrain est exploité<\/b> : 171 569 027 ouvrières travaillent sur 333 521 747cm²<\/p>\n        <div class=\"fields\"><label><svg class=\"ic\"><use href=\"#i-apple\"/><\/svg>Ouvrières nourriture <span class=\"val\">0<\/span><\/label>\n        <label><svg class=\"ic\"><use href=\"#i-log\"/><\/svg>Ouvrières matériaux <span class=\"val\">171 569 027<\/span><\/label><span class=\"btn\" style=\"justify-self:start\">Valider<\/span><\/div><\/div>\n      <figcaption><b>Avant.<\/b> Une partie du terrain reste inexploitée.<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"game\"><h3>Récoltes<\/h3>\n        <p><b>100% du terrain est exploité<\/b> : 333 521 747 ouvrières travaillent sur 333 521 747cm²<\/p>\n        <div class=\"fields\"><label><svg class=\"ic\"><use href=\"#i-apple\"/><\/svg>Ouvrières nourriture <span class=\"val\">0<\/span><\/label>\n        <label><svg class=\"ic\"><use href=\"#i-log\"/><\/svg>Ouvrières matériaux <span class=\"val added\">333521747<\/span><\/label><span class=\"btn press\" style=\"justify-self:start\">Valider<\/span><\/div><\/div>\n      <figcaption><b>Après.<\/b> À l'ouverture de la page Ressources, le champ matériaux se remplit seul (sans espaces) et « Valider » est cliqué 1 seconde plus tard.<\/figcaption>\n    <\/figure>\n  <\/div>\n\n  <ul class=\"notes\">\n    <li>Le nombre d'ouvrières en matériaux vaut la taille du terrain, moins les ouvrières en nourriture, sans dépasser les ouvrières que tu possèdes.<\/li>\n    <li>Les alertes de l'en-tête n'apparaissent que si l'événement tombe dans les 30 prochains jours. Sinon, c'est le solde par jour qui s'affiche.<\/li>\n    <li>Si le jeu affiche déjà une horloge dans le coût d'une amélioration, le script n'écrit que l'heure (« Disponible demain 08 h 30 ») sans le « dans … ».<\/li>\n    <li>La capacité des entrepôts est lue dans Construction et mise à jour à chaque visite de Construction ou de Laboratoire.<\/li>\n    <li>Garde-fou : « Valider » n'est jamais cliqué deux fois de suite pour la même valeur en moins de 10 secondes.<\/li>\n    <li>Le bandeau « Compte + » est décalé de 22 pixels pour ne plus cacher la ligne du terrain.<\/li>\n    <li>Réglages en haut du module : <code>AUTO_VALIDER<\/code> (false pour valider toi-même), <code>DELAI_VALIDATION<\/code>, <code>DECALAGE_COMPTE_PLUS<\/code>.<\/li>\n  <\/ul>\n<\/section>\n<section class=\"mod\" id=\"auto\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">AUTO-OUVRIERES<\/span><\/div><h2>Validation auto des ouvrières<\/h2><p class=\"lead\">Clique « Valider » à ta place après avoir rempli les ouvrières. Désactivé par défaut : vérifie que les règles du jeu l’autorisent.<\/p><p class=\"where\"><b>Où :<\/b> page Ressources.<\/p><\/div><\/section>\n<section class=\"mod\" id=\"ponte\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">PONTE<\/span><\/div><h2>Pontes<\/h2><p class=\"lead\">Te prévient de la fin de tes pontes et t’aide à les calculer.<\/p><p class=\"where\"><b>Où :<\/b> sous le bandeau et page de la Reine.<\/p><\/div><ul class=\"notes\"><li>Le décompte apparaît à moins de 48 h de la fin, puis « Pontes finies ! Relancer ».<\/li><li>L’heure de fin est relevée à chaque passage sur la page de la Reine.<\/li><li>Sur cette page, écris une durée (ex. « 1j 12h ») dans la case du temps : le nombre d’unités se remplit tout seul.<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"tableau-bord\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">TABLEAU-BORD<\/span><\/div><h2>Tableau de bord + horloge<\/h2><p class=\"lead\">Affiche ce qui est en cours : ponte, construction, recherche, chasse, attaques et convois, avec le temps restant. Ajoute aussi une horloge HH:MM:SS réglable sous le bandeau.<\/p><p class=\"where\"><b>Où :<\/b> tableau de bord dans la boîte « Compte + » ; horloge sous le bandeau, à ras du cadre à droite. L’horloge et le tableau de bord partagent le même interrupteur dans Outils.<\/p><ul class=\"notes\"><li>L’engrenage de l’horloge permet de régler le décalage en millisecondes par pas de 100 ms, de saisir une valeur précise ou de remettre à zéro.<\/li><li>Tu peux masquer l’horloge depuis ses réglages ; elle disparaît alors complètement ; l’entrée « Horloge » du menu Fourmilière la fait revenir.<\/li><\/ul><\/div><\/section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Espionnage<\/h2><section class=\"mod\" id=\"traceur\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">TRACEUR<\/span><\/div><h2>Traceur<\/h2><p class=\"lead\">Suit les joueurs et les alliances à partir des exports officiels du jeu.<\/p><p class=\"where\"><b>Où :<\/b> menu Communauté, entrée « Traceur ».<\/p><\/div><ul class=\"notes\"><li><b>Mouvements<\/b> : variations de terrain et de trophées, filtrables par joueur et par alliance.<\/li><li><b>Vacances / bannis<\/b> : qui est en vacances ou banni, et les nouveaux bannis.<\/li><li><b>Alliance<\/b> : évolution d’une alliance dans le temps.<\/li><li>L’onglet Profiler est ajouté par le module du même nom.<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"profiler\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">PROFILER<\/span><\/div><h2>Profiler<\/h2><p class=\"lead\">Saisis un pseudo puis « Analyser » : le script croise les données du Traceur et de la page ouverte pour dégager les habitudes d’un joueur, et prépare un texte à copier dans un sujet de guerre.<\/p><p class=\"where\"><b>Où :<\/b> menu Communauté, « Traceur », onglet Profiler.<\/p><\/div><ul class=\"notes\"><li>Les habitudes affichées sont des estimations : plus il y a de données, plus elles sont fiables.<\/li><\/ul><\/section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Combat, chasse et armée<\/h2><section class=\"mod\" id=\"arrivees\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">ARRIVEES<\/span><\/div>\n    <h2>Arrivées et lieu des attaques<\/h2>\n    <p class=\"lead\">Ajoute à chaque attaque en cours le lieu visé et l'heure exacte d'arrivée, et à chaque chasse son heure de retour.<\/p>\n    <p class=\"where\"><b>Où :<\/b> partout où le jeu liste tes attaques et tes chasses en cours.<\/p>\n  <\/div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"chatline\"><span>Vous allez attaquer <b>marneus-calgar<\/b> (TRAK) dans 53 minutes 38 secondes - <u>Annuler<\/u>\n      <span class=\"added\" style=\"color:var(--g-brown);font-weight:700;font-size:.9em;padding:1px 3px\"> [Terrain de chasse] · arrive le 26 nov. à 10h53m38s (RC 10h54)<\/span><\/span><\/div><\/div>\n      <figcaption><b>Attaque.<\/b> Lieu visé, date d'arrivée à la seconde, et heure du rapport de combat (RC), qui tombe à la minute suivante. Un renfort affiche « arrivent ».<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"game\"><div class=\"chatline\"><span>Vos fourmis vont conquérir 4 120 000 cm² dans 3 h 41 min\n      <span class=\"added\" style=\"color:var(--g-brown);font-weight:700;font-size:.9em;padding:1px 3px\"> 13h41m22s · RC 13h42<\/span><\/span><\/div><\/div>\n      <figcaption><b>Chasse.<\/b> Heure de retour et heure du rapport.<\/figcaption>\n    <\/figure>\n  <\/div>\n  <ul class=\"notes\">\n    <li>Le lieu est mémorisé au moment où tu envoies l'attaque. Une attaque lancée avant l'installation ou depuis un autre appareil s'affiche sans lieu.<\/li>\n    <li>Les données sont gardées dans ton navigateur, séparément pour chaque joueur.<\/li>\n  <\/ul>\n<\/section>\n<section class=\"mod\" id=\"analyseur-chasse\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">ANALYSEUR-CHASSE<\/span><\/div>\n    <h2>Analyseur de chasse<\/h2>\n    <p class=\"lead\">Transforme tes rapports de chasse en bilan chiffré : pertes, XP, terrain conquis, nourriture, niveaux estimés d'armes et de bouclier.<\/p>\n    <p class=\"where\"><b>Où :<\/b> messagerie, sur les messages « chasseuses ont conquis ». Le script ne fait aucune action de jeu.<\/p>\n  <\/div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"msgrow\"><span>Vos chasseuses ont conquis 4 120 000 cm²<\/span><span class=\"gold added\">Analyser la chasse<\/span><\/div><\/div>\n      <figcaption><b>1. Le bouton.<\/b> Un clic ouvre le message, charge tous les « messages précédents » (une chasse par expédition) puis lance l'analyse.<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"panel\" role=\"img\" aria-label=\"Panneau d'analyse de chasse avec chiffres d'exemple\">\n        <div class=\"pt\">Analyse de chasse<\/div>\n        <div style=\"text-align:center;margin:4px 0\">Niveau TdP (Ponte + Couveuse + Solarium ; 0 = HB) <span class=\"num\">45<\/span><br><small>Ponte 20 + Couveuse 14 + Solarium 11 = 45<\/small><\/div>\n        <div class=\"bloc\"><b>3 chasse(s) analysée(s)<\/b><br>Niveaux estimés d'après les rapports : Armes <b>24<\/b>, Bouclier <b>31<\/b><\/div>\n        <div class=\"cards\">\n          <div><span>Fourmis envoyées<\/span><b>1 200 000<\/b><\/div><div><span>Fourmis perdues<\/span><b>38 400<\/b><\/div><div><span>Ennemis tués<\/span><b>2 950 000<\/b><\/div>\n          <div><span>Montées d'XP<\/span><b>61 200<\/b><\/div><div><span>Terrain conquis (cm²)<\/span><b>4 120 000<\/b><\/div><div><span>Nourriture<\/span><b>9 850 000<\/b><\/div><div><span>Temps de ponte perdu<\/span><b>2 j 3 h 12 min<\/b><\/div>\n        <\/div>\n        <table><tr><th>Évolution nette (HB)<\/th><th>Valeur<\/th><\/tr>\n        <tr><td>Vie<\/td><td><span class=\"neg\">−118 400<\/span><\/td><\/tr><tr><td>Attaque<\/td><td><span class=\"pos\">+52 300<\/span><\/td><\/tr><tr><td>Défense<\/td><td><span class=\"neg\">−9 800<\/span><\/td><\/tr><\/table>\n      <\/div>\n      <figcaption><b>2. Le panneau.<\/b> Bilan global, tableau d'évolution nette, tableau par unité (envoyées, perdues, après chasse), puis le détail de chaque chasse en dépliant sa ligne. Boutons : Fermer, Modifier la saisie, Nouvelle analyse.<\/figcaption>\n    <\/figure>\n  <\/div>\n  <ul class=\"notes\">\n    <li>Le niveau TdP est la somme de la Technique de ponte (Laboratoire), de la Couveuse et du Solarium (Construction). Il est lu tout seul à la première ouverture du panneau ; « Relire mes niveaux » le met à jour, et tu peux aussi le saisir à la main.<\/li>\n    <li>Le temps de ponte perdu tient compte du TdP. Les niveaux d'armes et de bouclier sont estimés sur la chasse où tes pertes sont les plus lourdes.<\/li>\n    <li>Si le titre annonce plus d'expéditions que le texte n'en contient, un avertissement signale un bilan partiel.<\/li>\n    <li>Tu peux aussi coller un ou plusieurs rapports dans la zone de texte du panneau.<\/li>\n  <\/ul>\n<\/section>\n<section class=\"mod\" id=\"analyse-rc\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">ANALYSE-RC<\/span><\/div><h2>Analyse RC et bilan TdC<\/h2><p class=\"lead\">Analyse tes rapports de combat (RC) et fait le bilan des terrains de chasse (TdC) pris et perdus.<\/p><p class=\"where\"><b>Où :<\/b> menu Alliance → « Analyse ».<\/p><\/div><ul class=\"notes\"><li><b>Analyse RC<\/b> : colle un ou plusieurs rapports complets puis « Analyser le texte collé », ou utilise « Analyser la page » sur le forum et la messagerie.<\/li><li>Dans la messagerie, ouvre d’abord les conversations à analyser.<\/li><li>« Copier le bilan » prépare le texte à partager ; « ? Aide » explique les sigles et les niveaux estimés.<\/li><li>L’engrenage règle le niveau maximal recherché (55 par défaut). Une valeur élevée ralentit l’analyse.<\/li><li><b>Bilan TdC<\/b> (onglet disponible sur le forum) : terrain pris, perdu et bilan net du sujet ouvert. Décoche un post pour l’exclure.<\/li><li>Un post qui contient une conversation privée copiée est ignoré.<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"export-tdc\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">EXPORT-TDC<\/span><\/div><h2>Export des chasses<\/h2><p class=\"lead\">Envoie les lignes RETOURS POSTES et HISTORIQUE vers ta feuille de calcul.<\/p><p class=\"where\"><b>Où :<\/b> sujet du forum d’alliance, bouton « Exporter chasses » à côté de « Répondre ».<\/p><\/div><ul class=\"notes\"><li>Au premier clic, saisis l’adresse Apps Script et la clé.<\/li><li>Maj+clic pour les changer (sur ordinateur).<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"replacer-armee\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">REPLACER-ARMEE<\/span><\/div>\n    <h2>Replacer l'armée<\/h2>\n    <p class=\"lead\">Un clic pour remettre ton armée en « antisonde » : tout part en Loge, puis quelques unités de ta plus petite unité reviennent au Dôme et au Terrain de chasse.<\/p>\n    <p class=\"where\"><b>Où :<\/b> page Armée, juste sous le titre « Troupes en Garnison ». Ce module reprend la fonction « Replacer l'armée » d'Outiiil.<\/p>\n  <\/div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><h3 style=\"text-align:center;font-style:normal;color:var(--g-text)\">Troupes en Garnison<\/h3>\n        <div class=\"ctl added\" style=\"padding:4px\">Terrain <span class=\"num\">1<\/span> Dôme <span class=\"num\">10000000<\/span> <span class=\"btn\" style=\"background:#e8e8e8;color:#222;border-color:#0003\">Replacer l'armée<\/span><\/div>\n        <table class=\"army\"><tr><th><\/th><th>Terrain<\/th><th>Dôme<\/th><th>Loge<\/th><\/tr>\n        <tr class=\"on\"><td>JSN<\/td><td><\/td><td><\/td><td><b>20 000 000<\/b><\/td><\/tr><\/table><\/div>\n      <figcaption><b>Avant.<\/b> Toute l'armée est en Loge. Les deux champs donnent le nombre d'unités à laisser au Terrain et au Dôme.<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"game\"><h3 style=\"text-align:center;font-style:normal;color:var(--g-text)\">Troupes en Garnison<\/h3>\n        <div class=\"ctl\" style=\"padding:4px\">Terrain <span class=\"num\">1<\/span> Dôme <span class=\"num\">10000000<\/span> <span class=\"btn\" style=\"background:#e8e8e8;color:#222;border-color:#0003\">Replacer l'armée<\/span><\/div>\n        <table class=\"army\"><tr><th><\/th><th>Terrain<\/th><th>Dôme<\/th><th>Loge<\/th><\/tr>\n        <tr class=\"on\"><td>JSN<\/td><td><b class=\"added\">1<\/b><\/td><td><b class=\"added\">9 377 424<\/b><\/td><td><b>10 622 575<\/b><\/td><\/tr><\/table><\/div>\n      <figcaption><b>Après.<\/b> La page se recharge toute seule. Le Dôme reçoit un peu moins que demandé (entre 90 % et 100 %), ce qui évite un chiffre toujours identique.<\/figcaption>\n    <\/figure>\n  <\/div>\n  <ul class=\"notes\">\n    <li>Le script choisit lui-même l'unité : la plus petite que tu possèdes (par exemple la JSN).<\/li>\n    <li>Les deux champs sont mémorisés dans ton navigateur, par appareil. Au départ : 1 au Terrain, 0 au Dôme.<\/li>\n    <li>Si tu as moins d'unités que Terrain + Dôme, le script met 30 % de ton stock au Dôme et 1 au Terrain.<\/li>\n    <li>Si l'armée est déjà bien placée, le bouton le dit et n'envoie rien. Si le jeu refuse un déplacement, son message s'affiche à côté des champs et la page ne se recharge pas.<\/li>\n    <li>Réglages en haut du module : <code>DEFAUT_TERRAIN<\/code>, <code>DEFAUT_DOME<\/code> (valeurs de départ des champs) et <code>DEBUG<\/code> (true pour voir le détail des échanges avec le jeu).<\/li>\n  <\/ul>\n<\/section>\n<section class=\"mod\" id=\"export\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">EXPORT-ARMEE<\/span><\/div><h2>Exporter armée<\/h2><p class=\"lead\">Prépare un texte prêt à coller avec ton armée par lieu, tes niveaux d’Armes et de Bouclier et les statistiques.<\/p><p class=\"where\"><b>Où :<\/b> page Armée, bouton « Exporter armée ».<\/p><\/div><ul class=\"notes\"><li>Clique sur « Copier » dans la fenêtre pour mettre le texte dans le presse-papiers.<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"chasseurs\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">CHASSEURS<\/span><\/div><h2>Chasseurs<\/h2><p class=\"lead\">Lit le sujet de la chaîne TdC et t’aide à flooder.<\/p><p class=\"where\"><b>Où :<\/b> menu Alliance → « Chasseurs », puis pages Armée et Attaquer.<\/p><\/div><ul class=\"notes\"><li><b>Page Membres<\/b> : en rouge les chasseurs rentrés de chasse, en vert ceux à flooder au-dessus de toi, numérotés dans l’ordre. Des icônes signalent qui est à portée.<\/li><li><b>Multiflood<\/b> : liste les cibles à portée, calcule les trajets selon ta vitesse d’attaque, puis envoie les attaques l’une après l’autre, avec pause, reprise et récapitulatif.<\/li><li><b>Page Armée<\/b> : total des troupes et statistiques.<\/li><li><b>Page Attaquer<\/b> : « Lanceur de Flood » (quatre méthodes, antisonde), « Sonder » et « Synchroniser », qui attend le bon moment pour que l’arrivée tombe sur une minute pile.<\/li><li>Le multiflood, « Flooder », « Sonder » et « Synchroniser » envoient de vraies attaques.<\/li><\/ul><\/section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Alliance et messages<\/h2><section class=\"mod\" id=\"chaine-tdc\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">CHAINE-TDC<\/span><\/div><h2>Création chaîne TdC<\/h2><p class=\"lead\">Met à jour le récapitulatif de la chaîne à partir des messages postés depuis le précédent, puis le publie en réponse au sujet.<\/p><p class=\"where\"><b>Où :<\/b> sur le serveur s1, ouvre le sujet de la chaîne : le bouton « Chaîne TdC » apparaît dans le menu Alliance.<\/p><\/div><ul class=\"notes\"><li>Le script passe par la page Membres pour lire les terrains de chasse, puis revient sur le sujet.<\/li><li>Une fenêtre résume les changements (lancements, retours, migrations, doublons, archives). <b>Après « OK », le message est publié<\/b> ; « Annuler » ne publie rien.<\/li><li>Le sujet doit contenir un récapitulatif avec les rubriques Chasseurs, Passeurs haut, Passeurs bas et « Floodez les personnes au-dessus de vous ».<\/li><li>Une chasse passe dans « Retours postés » quand son auteur l’annonce, ou quand sa date est passée et que son terrain dépasse 60 % de la quantité. Les retours de plus de 14 jours vont dans l’historique.<\/li><li>Une ligne de récapitulatif mal écrite arrête la mise à jour et s’affiche en erreur.<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"sujets-membres\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">SUJETS-MEMBRES<\/span><\/div>\n    <h2>Préparation de guerre<\/h2>\n    <p class=\"lead\">Crée d'un coup un sujet de forum par membre de l'alliance, avec un modèle prêt à remplir.<\/p>\n    <p class=\"where\"><b>Où :<\/b> dans une section du forum où tu peux créer des sujets, à gauche de la bulle.<\/p>\n  <\/div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"forumbar\"><span class=\"added\" style=\"background:#fff\"><svg style=\"width:20px;height:20px\"><use href=\"#i-swords\"/><\/svg><\/span><span><svg><use href=\"#i-bubble\"/><\/svg><\/span><span>?<\/span><span><svg><use href=\"#i-wrench\"/><\/svg><\/span><\/div><\/div>\n      <figcaption><b>1. Le bouton aux épées croisées.<\/b> Il demande le tag de l'alliance (proposé d'après le titre de la page), lit sa liste de membres, puis propose :<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"dlg\" role=\"img\" aria-label=\"Fenêtre de confirmation avec la liste des sujets à créer\">12 membres trouvés pour \"TRAK\".<br>9 sujets à créer :<br><br>Alpha, Bravo, Charlie, Delta, Echo, Foxtrot, Golf, Hotel, India<br><br>Continuer ?<div class=\"ok\"><span>Annuler<\/span><span class=\"pri\">OK<\/span><\/div><\/div>\n      <div class=\"dlg\" role=\"img\" aria-label=\"Seconde fenêtre : autoriser la modification du premier message\" style=\"margin-top:12px\">Voulez-vous permettre à tous de modifier le premier message de chaque sujet créé ?<br><br>OK = Oui (coche la case)<br>Annuler = Non (laisse décoché)<div class=\"ok\"><span>Annuler<\/span><span class=\"pri\">OK<\/span><\/div><\/div>\n      <figcaption><b>2. Confirmations.<\/b> Une première fenêtre liste les sujets à créer (les membres qui ont déjà un sujet sont ignorés), une seconde demande si tout le monde peut modifier le premier message. Le bouton affiche l'avancement (4/9) pendant la création.<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"game\"><p style=\"margin:0 0 6px\"><b>Titre :<\/b> Alpha (OSD: / OSL: )<\/p>\n      <div class=\"out\" style=\"white-space:pre-line\">[player]Alpha[/player]\nOSD :\nOSL :\nTDP :\nArmes :\nBouclier :\nVA :\nVC :\nArmée :<\/div><\/div>\n      <figcaption><b>3. Le sujet créé.<\/b> Un titre et un premier message modèles, à compléter ensuite. À la fin, une fenêtre indique le nombre de sujets créés et la page se recharge. En cas d'erreur, la création s'arrête sur le membre concerné.<\/figcaption>\n    <\/figure>\n  <\/div>\n<\/section>\n<section class=\"mod\" id=\"barre-outils\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">BARRE-OUTILS<\/span><\/div>\n    <h2>Mise en forme des messages<\/h2>\n    <p class=\"lead\">Ajoute la barre de mise en forme du Compte+ au chat, aux nouveaux messages et aux réponses de la messagerie.<\/p>\n    <p class=\"where\"><b>Où :<\/b> chat d'alliance et général, nouveau message, réponse dans une conversation. La barre ne s'affiche pas si tu as déjà le Compte+ ou Outiiil.<\/p>\n  <\/div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"tb added\" style=\"padding:3px\"><span class=\"sw\" title=\"Couleur\"><\/span><label><input type=\"checkbox\" checked disabled> auto<\/label>\n<span class=\"tbtn\"><b>B<\/b><\/span><span class=\"tbtn\" style=\"font:italic 700 14px Georgia,serif\">I<\/span><span class=\"tbtn\" style=\"text-decoration:underline\">U<\/span>\n<span class=\"tbtn\"><svg><use href=\"#i-img\"/><\/svg><\/span><span class=\"tbtn\"><svg><use href=\"#i-link\"/><\/svg><\/span>\n<span class=\"tbtn\"><svg><use href=\"#i-person\"/><\/svg><\/span><span class=\"tbtn\"><svg><use href=\"#i-group\"/><\/svg><\/span>\n<span class=\"tbtn\">&#10077;<\/span><span class=\"tbtn\">&#8801;<\/span><\/div><div class=\"ta\">Rendez-vous ce soir à 21 h pour le TDC<\/div><\/div>\n      <figcaption><b>Chat d'alliance.<\/b> La case « auto » colorie chaque message envoyé avec la couleur choisie. La couleur est mémorisée.<\/figcaption>\n    <\/figure>\n    <figure>\n      <div class=\"game\"><div class=\"tb added\" style=\"padding:3px\"><span class=\"sw\" title=\"Couleur\"><\/span>\n<span class=\"tbtn\"><b>B<\/b><\/span><span class=\"tbtn\" style=\"font:italic 700 14px Georgia,serif\">I<\/span><span class=\"tbtn\" style=\"text-decoration:underline\">U<\/span>\n<span class=\"tbtn\"><svg><use href=\"#i-img\"/><\/svg><\/span><span class=\"tbtn\"><svg><use href=\"#i-link\"/><\/svg><\/span>\n<span class=\"tbtn\"><svg><use href=\"#i-person\"/><\/svg><\/span><span class=\"tbtn\"><svg><use href=\"#i-group\"/><\/svg><\/span>\n<span class=\"tbtn\">&#10077;<\/span><span class=\"tbtn\">&#8801;<\/span><\/div><div class=\"ta\">Bonjour, voici le rapport.<\/div><\/div>\n      <figcaption><b>Messagerie.<\/b> Sans « auto » : choisir une couleur entoure ta sélection (ou place le curseur entre les balises).<\/figcaption>\n    <\/figure>\n  <\/div>\n  <div class=\"tablewrap\"><table class=\"ref\">\n    <tr><th>Bouton<\/th><th>Insère<\/th><\/tr>\n    <tr><td>Gras / Italique / Souligné<br><span class=\"ex\">Ctrl+B / I / U<\/span><\/td><td><code>[b]<\/code> <code>[i]<\/code> <code>[u]<\/code><\/td><\/tr>\n    <tr><td>Image<\/td><td><code>[img]adresse[/img]<\/code><\/td><\/tr>\n    <tr><td>Lien<\/td><td><code>[url=adresse]texte[/url]<\/code><\/td><\/tr>\n    <tr><td>Pseudo / Alliance<\/td><td><code>[player]…[/player]<\/code> <code>[ally]…[/ally]<\/code><\/td><\/tr>\n    <tr><td>Citation / Centrer<\/td><td><code>[quote]…[/quote]<\/code> <code>[center]…[/center]<\/code><\/td><\/tr>\n    <tr><td>Couleur<\/td><td><code>[color=#cc0000]…[/color]<\/code><\/td><\/tr>\n  <\/table><\/div>\n<div class=\"shots\"><figure><div class=\"game\"><div class=\"forumbar\"><span class=\"gold\">Répondre<\/span><span class=\"gold added\">⬆ Premier post<\/span><\/div><\/div><figcaption><b>Premier post.<\/b> Dans un sujet du forum d’alliance, ce bouton à droite de « Répondre » remonte au premier message. Il reste disponible même avec le Compte+ ou Outiiil.<\/figcaption><\/figure><\/div><\/section>\n<section class=\"mod\" id=\"replier-colonies\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">REPLIER-COLONIES<\/span><\/div><h2>Replier les colonies<\/h2><p class=\"lead\">Sur le profil d’un joueur, cache la liste de ses colonies derrière un bouton.<\/p><p class=\"where\"><b>Où :<\/b> page Membre (profil), boîte « Informations », ligne « Colonies ».<\/p><\/div><ul class=\"notes\"><li>Le bouton « Afficher les N colonies » déplie la liste ; « Masquer les N colonies » la replie.<\/li><li>Réglage en haut du module : <code>SEUIL_COLONIES<\/code> (nombre minimal de colonies pour activer le repli).<\/li><\/ul><\/section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Développement<\/h2><section class=\"mod\" id=\"inspecteur\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">INSPECTEUR<\/span><\/div><h2>Inspecteur de page<\/h2><p class=\"lead\">Copie les infos d’une page pour créer ou corriger un script : « Page », « Tout » ou « HTML » d’un élément. Désactivé par défaut.<\/p><p class=\"where\"><b>Où :<\/b> en bas à gauche de l’écran.<\/p><\/div><ul class=\"notes\"><li>Relis le texte copié avant de le partager : il peut contenir des données de ton compte.<\/li><\/ul><\/section><section class=\"mod\" id=\"scanner\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">SCANNER<\/span><\/div><h2>Scanner de style<\/h2><p class=\"lead\">Relève les couleurs, bordures, espacements et polices des pages du jeu, puis prépare un résumé et la charte graphique « Outil SFNL ». Désactivé par défaut.<\/p><p class=\"where\"><b>Où :<\/b> bouton 🎨 en bas à droite de l’écran.<\/p><\/div><ul class=\"notes\"><li>Chaque page visitée est relevée toute seule (Alliance, Membre, Armée…) : le résumé s’enrichit au fil de tes visites.<\/li><li>« Résumé lisible » et « Copier Résumé » donnent le texte à envoyer ; « Générer Charte » produit le code de la charte ; « Vider » efface les relevés.<\/li><\/ul><\/section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Réglages<\/h2><section class=\"mod\" id=\"menu\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">MENU<\/span><\/div><h2>Menu Outils<\/h2><p class=\"lead\">Active ou désactive chaque module, affiche la version et cette aide.<\/p><p class=\"where\"><b>Où :<\/b> icône « Outils » du bandeau.<\/p><\/div><ul class=\"notes\"><li>Recharge la page après avoir coché ou décoché un module.<\/li><li>« Vérifier » compare avec la version sur GitHub ; « Mettre à jour » la télécharge (avec le Loader).<\/li><li>Le bouton ⓘ affiche la description d’un module.<\/li><\/ul><\/section>\n<section class=\"mod\" id=\"mise-en-route\"><div class=\"mod-top\"><h2>Mise en route<\/h2><\/div><ol class=\"steps\"><li>Installe le script <b>Fourmizzz - Boîte à outils<\/b> dans Tampermonkey ou Userscripts.<\/li><li><b>Désactive les anciens scripts séparés<\/b> (Prévisions, Arrivées, Barre d’outils, Analyseur de chasse, Sujets par membre, Premier post, Chaîne TdC, Analyse (RC et Bilan TdC), Outils unifiés, Tableau de Bord, Profiler). Sinon tout s’affiche en double.<\/li><li>Recharge le jeu. Pour une correction ou un ajout, cite le nom du module.<\/li><\/ol><\/section>\n<footer>Maquettes illustratives : les écrans réels du jeu peuvent différer légèrement.<\/footer>\n<\/div>\n\n<\/body><\/html>";
 
   function ouvrir() {
     if (!hote) construire();
