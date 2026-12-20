@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.27.2
+// @version      1.28.4
 // @author       Darkfourmis
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions, arrivées, chasse, armée, tableau de bord et horloge réglable pilotés depuis le menu Outils.
 // @match        *://*.fourmizzz.fr/*
@@ -11,7 +11,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.27.2)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.28.4)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -27,6 +27,7 @@
    MODULE ANALYSE-RC             Analyse des rapports de combat et bilan TdC (menu Alliance → Analyse).
    MODULE 5 · SUJETS-MEMBRES     Bouton épées : un sujet de forum par membre d'alliance.
    MODULE CHAINE-TDC             Création chaîne TdC : met à jour et publie le récapitulatif (menu Alliance).
+   MODULE CONVOIS                Page Convois : tableau des livraisons du sujet Tnn du forum d'alliance (bouton Envoyer, joueur suivant).
    MODULE 6 · REPLACER-ARMEE     Page Armée : bouton « Replacer l'armée » (antisonde, repris d'Outiiil).
                                  Réglages : champs Terrain / Dôme à côté du bouton (défauts DEFAUT_TERRAIN, DEFAUT_DOME)
    MODULE 7 · EXPORT-ARMEE     Page Armée : bouton « Exporter armée » autonome (lieux, Armes/Bouclier, troupes, stats).
@@ -59,6 +60,7 @@ const MODULES = [
     {nom: "ANALYSE-RC", icone: "⚖️", titre: "Analyse RC et bilan TdC", aide: "Rapports de combat et bilan des terrains de chasse", ou: "Menu Alliance → Analyse"},
     {nom: "SUJETS-MEMBRES", icone: "📋", titre: "Préparation de guerre", aide: "Un sujet par membre", ou: "Forum d’alliance, bouton aux épées"},
     {nom: "CHAINE-TDC", icone: "🔗", titre: "Création chaîne TdC", aide: "Met à jour et publie le récapitulatif de la chaîne", ou: "Menu Alliance → Chaîne TdC, sujet de la chaîne ouvert"},
+    {nom: "CONVOIS", icone: "🚚", titre: "Tour convois", aide: "Tableau des livraisons de la chaîne Tnn, bouton Envoyer et passage au joueur suivant", ou: "Fourmilière → Convois, sous le formulaire"},
     {nom: "REPLACER-ARMEE", icone: "🛡️", titre: "Replacer l'armée", aide: "Antisonde en un clic", ou: "Page Armée"},
     {nom: "EXPORT-ARMEE", icone: "📤", titre: "Exporter armée", aide: "Texte à copier", ou: "Page Armée, bouton « Exporter armée »"},
     {nom: "TRACEUR", icone: "🔎", titre: "Traceur", aide: "Mouvements, vacances, bannis, alliances", ou: "Menu Communauté → Traceur"},
@@ -12920,6 +12922,248 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else Initialisation.init();
 }); // fin MODULE ANALYSE-RC
 
+/* ════════════════════════════════════════════════════════════════════════════
+   MODULE CONVOIS — Tableau des livraisons (sujet Tnn du forum d'alliance)
+   À coller juste au-dessus du bloc « MODULE 11/11 · MENU ».
+   ════════════════════════════════════════════════════════════════════════════ */
+lancer('CONVOIS', function () {
+  'use strict';
+  if (location.pathname.toLowerCase() !== '/commerce.php' || /[?&]ID=/.test(location.search)) return;
+  if (document.getElementById('fz-convois')) return;
+
+  const num = s => parseInt(String(s).replace(/[^\d]/g, ''), 10) || 0;
+  const fmt = n => n.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ');
+  const CLE_FORUM = 'fz_convois_forum_id';
+  let cleMemo = null;
+
+  // ---------- Style (thème des fenêtres flottantes) ----------
+  const css = `
+  #fz-convois{--fond:#E2D19A;--carte:#EFE3B8;--bandeau:#525543;--rouge:#C5130F;
+    font-family:Verdana,sans-serif;font-size:11px;color:#2b2b1f;background:var(--fond);
+    border-radius:8px;box-shadow:0 3px 8px rgba(0,0,0,.35);margin:10px auto;max-width:100%;box-sizing:border-box;overflow:hidden}
+  #fz-convois .cv-entete{background:var(--bandeau);color:#fff;padding:6px 10px;display:flex;
+    align-items:center;justify-content:space-between;gap:8px;font-weight:bold}
+  #fz-convois .cv-btn{background:var(--carte);color:#2b2b1f;border:0;border-radius:6px;
+    padding:3px 8px;font:inherit;cursor:pointer}
+  #fz-convois .cv-corps{padding:6px;overflow-x:auto}
+  #fz-convois h3{margin:0 0 8px;text-align:center;color:var(--rouge);font-size:20px}
+  #fz-convois table{border-collapse:collapse;width:100%;background:var(--carte);border-radius:6px;overflow:hidden}
+  #fz-convois th{background:var(--bandeau);color:#fff;padding:4px 5px;text-align:left;white-space:nowrap}
+  #fz-convois td{padding:3px 5px;border-bottom:1px solid #d6c68f;overflow-wrap:anywhere}
+  #fz-convois tr:nth-child(even) td{background:#e8dba6}
+  #fz-convois tr.cv-tour td{background:#f3c969;font-weight:bold}
+  #fz-convois td.cv-n{text-align:right;white-space:nowrap}
+  #fz-convois td.cv-c{text-align:center}
+  #fz-convois .cv-envoyer{background:var(--rouge);color:#fff;padding:2px 7px;border-radius:6px;text-decoration:none}
+  #fz-convois tr.cv-fait td{opacity:.55}
+  #fz-convois .cv-sep td{background:var(--fond)!important;height:6px;padding:0}`;
+  const st = document.createElement('style');
+  st.textContent = css;
+  document.head.appendChild(st);
+
+  // ---------- Conteneur ----------
+  const box = document.createElement('div');
+  box.id = 'fz-convois';
+  box.innerHTML = '<div class="cv-entete"><span>Tour convois</span><span>' +
+    '<button class="cv-btn" id="cv-refresh">Actualiser</button> ' +
+    '<button class="cv-btn" id="cv-reset">Oublier</button> ' +
+    '<button class="cv-btn" id="cv-toggle">Replier</button></span></div>' +
+    '<div class="cv-corps" id="cv-corps">Chargement…</div>';
+  const ancre = document.querySelector('#centre > table.simulateur') || document.querySelector('table.simulateur');
+  if (ancre) ancre.insertAdjacentElement('afterend', box);
+  else (document.querySelector('#centre') || document.body).prepend(box);
+  const corps = box.querySelector('#cv-corps');
+  box.querySelector('#cv-toggle').onclick = e => {
+    const ferme = corps.style.display === 'none';
+    corps.style.display = ferme ? '' : 'none';
+    e.target.textContent = ferme ? 'Replier' : 'Déplier';
+  };
+  box.querySelector('#cv-refresh').onclick = () => charger();
+  box.querySelector('#cv-reset').onclick = () => {
+    if (cleMemo) { try { localStorage.removeItem(cleMemo); } catch (e) {} }
+    charger();
+  };
+
+  // ---------- Lecture du forum via une iframe invisible ----------
+  const attendre = (fn, ms) => new Promise((res, rej) => {
+    const t0 = Date.now();
+    (function boucle() {
+      let v; try { v = fn(); } catch (e) {}
+      if (v) return res(v);
+      if (Date.now() - t0 > ms) return rej(new Error('Délai dépassé'));
+      setTimeout(boucle, 200);
+    })();
+  });
+
+  function analyser(d, id, destinataire) {
+    // Post de départ
+    const lignes = [];
+    const post = d.querySelector('#editTopic' + id);
+    if (post) {
+      const c = post.cloneNode(true);
+      c.querySelectorAll('span').forEach(s => s.remove());
+      c.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+      c.textContent.split('\n').forEach(l => {
+        const m = l.match(/^\s*(\S.*?)\s*:\s*(.*)$/);
+        if (!m) return;
+        const pseudo = m[1].trim(), reste = m[2];
+        if (/stand\s*by/i.test(reste)) { lignes.push({ pseudo, constr: 'Stand by', qte: 'X' }); return; }
+        if (/boost/i.test(reste))      { lignes.push({ pseudo, constr: 'Boost',    qte: 'X' }); return; }
+        const c1 = reste.match(/^\s*([A-Za-zÀ-ÿ' ]+?)\s+(\d+)\s*->\s*(\d+)\s*->\s*([\d\s\u00a0]+?)\s*T\b/);
+        if (!c1) return;
+        lignes.push({
+          pseudo,
+          constr: /entrep/i.test(c1[1]) ? 'Entrepôt' : c1[1].trim(),
+          niv: c1[2] + ' → ' + c1[3],
+          ok: /✔|✅|☑|\bok\b/i.test(reste),
+          qte: fmt(num(c1[4])) + ' T'
+        });
+      });
+    }
+    // Mises à jour (xxx ou xxx/xxx) et messages de fin, par joueur
+    const maj = {}, fini = new Set();
+    const strict = /^\s*(\d[\d\s\u00a0]*?)(?:\s*\/\s*(\d[\d\s\u00a0]*?))?\s*T?\s*$/i;
+    const souple = /(\d[\d\s\u00a0]*)(?:\s*\/\s*(\d[\d\s\u00a0]*))?/;
+    const motFin = /ok pour moi|termin[eé]e?s?(?![a-zà-ÿ])|\bfini\b|c'est bon|\bsuivant\b|on passe|\bnext\b|\bcomplet\b|tout re[cç]u|^\s*ok\s*[.!]?\s*$/i;
+    d.querySelectorAll('[id^="editMessage"]').forEach(msg => {
+      const bloc = msg.closest('.messageForum');
+      const a = bloc && bloc.previousElementSibling && bloc.previousElementSibling.querySelector('a');
+      if (!a) return;
+      const auteur = a.textContent.trim().toLowerCase();
+      const c = msg.cloneNode(true);
+      c.querySelectorAll('span').forEach(x => x.remove());
+      const txt = c.textContent.trim().replace(/[’‘]/g, "'");
+      const estFin = motFin.test(txt);
+      if (estFin) fini.add(auteur);
+      const m = txt.match(estFin ? strict : (auteur === destinataire.toLowerCase() ? souple : strict));
+      if (!m) return;
+      const v = num(m[1]);
+      const cur = maj[auteur] || (maj[auteur] = { recu: null, total: null });
+      if (cur.recu === null || v >= cur.recu) cur.recu = v;
+      if (m[2]) cur.total = num(m[2]);
+    });
+    return { lignes, maj, fini };
+  }
+
+  async function lireForum() {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px;height:600px;border:0;visibility:hidden';
+    f.src = '/alliance.php?forum_menu';
+    document.body.appendChild(f);
+    try {
+      await new Promise((res, rej) => {
+        f.onload = res;
+        setTimeout(() => rej(new Error('Le forum met trop de temps à charger')), 20000);
+      });
+      const w = f.contentWindow, d = f.contentDocument;
+
+      const sujets = () => [...d.querySelectorAll('[onclick*="callGetTopic"]')].map(a => {
+        const m = (a.getAttribute('onclick') || '').match(/callGetTopic\((\d+)\)/);
+        const t = (a.textContent || '').match(/\bT(\d+)\s*-->\s*(.+)/);
+        return m && t ? { id: m[1], t: +t[1], pseudo: t[2].trim() } : null;
+      }).filter(Boolean);
+
+      // 1) liste des sujets : il faut d'abord ouvrir le bon forum
+      await attendre(() => typeof w.xajax_callGetForum === 'function', 10000);
+      if (!sujets().length) {
+        const trouves = [...d.querySelectorAll('[onclick*="callGetForum"]')]
+          .map(a => (a.getAttribute('onclick').match(/callGetForum\((\d+)\)/) || [])[1]).filter(Boolean);
+        const candidats = [...new Set([localStorage.getItem(CLE_FORUM), ...trouves, '16884'].filter(Boolean))];
+        let ok = false;
+        for (const idF of candidats) {
+          w.xajax_callGetForum(+idF);
+          try { await attendre(() => sujets().length, 5000); localStorage.setItem(CLE_FORUM, idF); ok = true; break; }
+          catch (e) {}
+        }
+        if (!ok) throw new Error('Aucun sujet « Tnn --> pseudo » trouvé dans le forum');
+      }
+      const best = sujets().reduce((a, b) => (b.t > a.t ? b : a));
+
+      // 2) contenu du sujet
+      w.xajax_callGetTopic(+best.id);
+      await attendre(() => d.querySelector('#editTopic' + best.id), 10000);
+      await new Promise(r => setTimeout(r, 400));
+      return { sujet: best, ...analyser(d, best.id, best.pseudo) };
+    } finally {
+      f.remove();
+    }
+  }
+
+  async function idJoueur(pseudo) {
+    try {
+      const r = await fetch('/Membre.php?Pseudo=' + encodeURIComponent(pseudo), { credentials: 'same-origin' });
+      const m = (await r.text()).match(/commerce\.php\?ID=(\d+)/);
+      return m ? m[1] : null;
+    } catch (e) { return null; }
+  }
+
+  // ---------- Affichage ----------
+  async function charger() {
+    corps.textContent = 'Chargement…';
+    try {
+      const { sujet, lignes, maj, fini } = await lireForum();
+      // Mémoire locale : garde les « ok » et les plus gros chiffres même si les messages sont effacés
+      cleMemo = 'fz_convois_memo_' + sujet.id;
+      let memo = {};
+      try { memo = JSON.parse(localStorage.getItem(cleMemo)) || {}; } catch (e) {}
+      (memo.fini || []).forEach(k => fini.add(k));
+      Object.keys(memo.maj || {}).forEach(k => {
+        const o = memo.maj[k], c = maj[k] || (maj[k] = { recu: null, total: null });
+        if (o.recu !== null && (c.recu === null || o.recu > c.recu)) c.recu = o.recu;
+        if (!c.total && o.total) c.total = o.total;
+      });
+      try { localStorage.setItem(cleMemo, JSON.stringify({ fini: [...fini], maj })); } catch (e) {}
+      if (!lignes.length) { corps.textContent = 'Sujet T' + sujet.t + ' trouvé, mais aucune ligne lue.'; return; }
+      const dest = sujet.pseudo.toLowerCase();
+      const cle = l => l.pseudo.toLowerCase();
+      // Livraison terminée : message de fin, ou reçu >= total
+      const termine = l => {
+        if (l.qte === 'X') return false;
+        const u = maj[cle(l)];
+        const tot = (u && u.total) || num(l.qte);
+        return !!l.ok || fini.has(cle(l)) || !!(u && u.recu !== null && tot && u.recu >= tot);
+      };
+      // Joueur en cours : à partir du joueur du titre, premier qui n'a pas terminé
+      const liste = lignes.filter(l => l.qte !== 'X');
+      let debut = liste.findIndex(l => cle(l) === dest);
+      if (debut < 0) debut = 0;
+      let courant = null;
+      for (let i = debut; i < liste.length; i++) { if (!termine(liste[i])) { courant = liste[i]; break; } }
+      const actif = l => !termine(l) && (l === courant || !!maj[cle(l)]);
+      const ids = {};
+      await Promise.all(lignes.filter(actif).map(async l => { ids[cle(l)] = await idJoueur(l.pseudo); }));
+      const suffixe = !courant ? ' – tout est livré'
+        : (cle(courant) !== dest ? ' – tour de ' + courant.pseudo : '');
+
+      const rows = lignes.map((l, i) => {
+        const k = cle(l);
+        const fait = termine(l);
+        const tour = actif(l);
+        const u = maj[k];
+        const sep = (i > 0 && lignes[i - 1].constr !== l.constr &&
+          ['Entrepôt', 'Boost', 'Stand by'].includes(l.constr)) ? '<tr class="cv-sep"><td colspan="5"></td></tr>' : '';
+        const txtRecu = (tour || fait)
+          ? (u && u.recu !== null ? fmt(u.recu) + (u.total ? ' / ' + fmt(u.total) : '') + ' T' : '—') : 'x';
+        const envoi = fait ? '✔'
+          : tour
+            ? (ids[k] ? '<a class="cv-envoyer" href="/commerce.php?ID=' + ids[k] + '">Envoyer</a>'
+                      : '<a class="cv-envoyer" href="/Membre.php?Pseudo=' + encodeURIComponent(l.pseudo) + '">Fiche</a>')
+            : 'x';
+        return sep + '<tr class="' + (fait ? 'cv-fait' : tour ? 'cv-tour' : '') + '"><td>' + l.pseudo + '</td><td>' + l.constr + (l.niv ? ' ' + l.niv : '') +
+          '</td><td class="cv-n">' + l.qte + '</td><td class="cv-n">' + txtRecu + '</td><td class="cv-c">' + envoi + '</td></tr>';
+      }).join('');
+
+      corps.innerHTML = '<h3>T' + sujet.t + ' → ' + sujet.pseudo + suffixe + '</h3><table><thead><tr>' +
+        '<th>Pseudo</th><th>Construction</th><th>À livrer</th><th>Reçu</th><th>Envoi</th></tr></thead><tbody>' +
+        rows + '</tbody></table>';
+    } catch (e) {
+      corps.textContent = 'Erreur : ' + e.message;
+      console.error('[CONVOIS]', e);
+    }
+  }
+  charger();
+}); // fin MODULE CONVOIS
+
 /* ══════════════════════════════════════════════════════════════════════
    MODULE 11/11 · MENU — Icône « Outils » dans le bandeau
    ══════════════════════════════════════════════════════════════════════ */
@@ -12927,7 +13171,7 @@ lancer('MENU', function () {
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.27.2';
+  const VERSION = '1.28.4';
   const DATE_VERSION = '';
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
   const URL_API_COMMITS = 'https://api.github.com/repos/Chutjetedis/Darkfourmis/commits/main';
@@ -13178,7 +13422,7 @@ lancer('MENU', function () {
       ['Ressources et ponte', ['PREVISIONS', 'AUTO-OUVRIERES', 'PONTE', 'TABLEAU-BORD']],
       ['Espionnage', ['TRACEUR', 'PROFILER']],
       ['Combat, chasse et armée', ['ARRIVEES', 'ANALYSEUR-CHASSE', 'ANALYSE-RC', 'EXPORT-TDC', 'REPLACER-ARMEE', 'EXPORT-ARMEE', 'CHASSEURS']],
-      ['Alliance et messages', ['CHAINE-TDC', 'SUJETS-MEMBRES', 'BARRE-OUTILS', 'REPLIER-COLONIES']],
+      ['Alliance et messages', ['CHAINE-TDC', 'CONVOIS', 'SUJETS-MEMBRES', 'BARRE-OUTILS', 'REPLIER-COLONIES']],
       ['Développement', ['INSPECTEUR', 'SCANNER']]
     ];
     const ranges = GROUPES.flatMap(([, noms]) => noms);
