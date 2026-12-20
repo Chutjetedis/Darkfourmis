@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Fourmizzz - Boîte à outils
+// @name         Fourmizzz - Boîte à outils TEST
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.28.4
+// @version      1.28.5
 // @author       Darkfourmis
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions, arrivées, chasse, armée, tableau de bord et horloge réglable pilotés depuis le menu Outils.
 // @match        *://*.fourmizzz.fr/*
@@ -11,7 +11,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.28.4)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.28.5)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -73,6 +73,135 @@ const MODULES = [
     {nom: "REPLIER-COLONIES", icone: "📦", titre: "Replier les colonies", aide: "Cache la liste des colonies derrière un bouton", ou: "Profil d’un joueur (page Membre)"},
     {nom: "CHASSEURS", icone: "🎯", titre: "Chasseurs", aide: "File de chasse, stats armée, synchro/flood et multiflood", ou: "Menu Alliance → Chasseurs, Armée, Attaquer"},
 ];
+class ReferentielJoueurs {
+    static URL = '/api/exports/players/';
+    static VALIDITE = 7 * 24 * 60 * 60 * 1000;
+    static SERVEUR = location.hostname.split('.')[0];
+    static CLE = 'fzzz_referentiel_joueurs_' + location.hostname;
+    static donnees = null;
+    static indexPseudo = new Map();
+    static indexId = new Map();
+    static requete = null;
+    static normaliser(pseudo) {
+        return typeof pseudo === 'string' ? pseudo.trim().toLowerCase() : '';
+    }
+    static preparer(joueurs) {
+        if (!Array.isArray(joueurs) || !joueurs.length) throw new Error('Export des joueurs vide ou invalide.');
+        const ids = new Set();
+        const pseudos = new Set();
+        return Object.freeze(joueurs.map(j => {
+            if (!j || typeof j.pseudo !== 'string' || !j.pseudo.trim() || !Number.isSafeInteger(j.id) || j.id <= 0 || !Number.isSafeInteger(j.x) || !Number.isSafeInteger(j.y)) {
+                throw new Error('Joueur invalide dans le référentiel.');
+            }
+            const pseudo = j.pseudo.trim();
+            const cle = this.normaliser(pseudo);
+            if (ids.has(j.id) || pseudos.has(cle)) throw new Error('ID ou pseudo en double dans le référentiel.');
+            ids.add(j.id);
+            pseudos.add(cle);
+            return Object.freeze({ id: j.id, pseudo, x: j.x, y: j.y });
+        }).sort((a, b) => a.id - b.id));
+    }
+    static indexer(donnees) {
+        this.donnees = Object.freeze(donnees);
+        this.indexPseudo = new Map(donnees.joueurs.map(j => [this.normaliser(j.pseudo), j]));
+        this.indexId = new Map(donnees.joueurs.map(j => [j.id, j]));
+        return this.donnees;
+    }
+    static estValide(donnees = this.donnees) {
+        if (!donnees || donnees.serveur !== this.SERVEUR || !Number.isFinite(donnees.actualisation)) return false;
+        const age = Date.now() - donnees.actualisation;
+        return age >= 0 && age < this.VALIDITE;
+    }
+    static charger(relire = false) {
+        if (!relire && this.donnees) return this.donnees;
+        this.donnees = null;
+        this.indexPseudo = new Map();
+        this.indexId = new Map();
+        try {
+            const donnees = JSON.parse(localStorage.getItem(this.CLE));
+            if (!donnees || (donnees.serveur && donnees.serveur !== this.SERVEUR) || !Number.isFinite(donnees.actualisation) || donnees.actualisation <= 0) return null;
+            return this.indexer({
+                serveur: this.SERVEUR,
+                actualisation: donnees.actualisation,
+                joueurs: this.preparer(donnees.joueurs)
+            });
+        } catch (e) {
+            return null;
+        }
+    }
+    static async actualiser() {
+        if (this.requete) return this.requete;
+        const donnees = this.charger();
+        if (this.estValide(donnees)) return donnees;
+        const operation = async () => {
+            const cache = this.charger(true);
+            if (this.estValide(cache)) return cache;
+            return this.telecharger();
+        };
+        this.requete = Promise.resolve().then(() => {
+            if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
+                return navigator.locks.request(this.CLE, operation);
+            }
+            return operation();
+        });
+        try {
+            return await this.requete;
+        } finally {
+            this.requete = null;
+        }
+    }
+    static async telecharger() {
+        const reponse = await fetch(this.URL, {
+            method: 'GET',
+            credentials: 'same-origin',
+            cache: 'no-store'
+        });
+        if (!reponse.ok) throw new Error('Export des joueurs : HTTP ' + reponse.status);
+        const joueurs = this.preparer(await reponse.json());
+        const donnees = {
+            serveur: this.SERVEUR,
+            actualisation: Date.now(),
+            joueurs
+        };
+        localStorage.setItem(this.CLE, JSON.stringify(donnees));
+        return this.indexer(donnees);
+    }
+    static parPseudo(pseudo) {
+        const donnees = this.charger();
+        return this.estValide(donnees) ? this.indexPseudo.get(this.normaliser(pseudo)) ?? null : null;
+    }
+    static parId(id) {
+        const donnees = this.charger();
+        return this.estValide(donnees) ? this.indexId.get(Number(id)) ?? null : null;
+    }
+    static liste() {
+        const donnees = this.charger();
+        return this.estValide(donnees) ? donnees.joueurs : [];
+    }
+    static derniereActualisation() {
+        return this.charger()?.actualisation ?? null;
+    }
+    static distance(pseudo1, pseudo2) {
+        const a = this.parPseudo(pseudo1);
+        const b = this.parPseudo(pseudo2);
+        return a && b ? Math.hypot(b.x - a.x, b.y - a.y) : null;
+    }
+    static urlConvoi(pseudo) {
+        const joueur = this.parPseudo(pseudo);
+        return joueur ? '/commerce.php?ID=' + joueur.id : null;
+    }
+    static exporter() {
+        const donnees = this.charger();
+        if (!this.estValide(donnees)) throw new Error('Référentiel absent ou expiré.');
+        const blob = new Blob([JSON.stringify(donnees, null, 4)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const lien = document.createElement('a');
+        lien.href = url;
+        lien.download = 'joueurs_' + this.SERVEUR + '.json';
+        lien.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+}
 const CLE_MODULES = "fz_boite_modules";
 function lireDesactives() {
     let d = null;
@@ -9956,60 +10085,26 @@ lancer('CHASSEURS', function () {
     /* --- Simulation de flood (fonctions pures, reprises d'Outiiil) ---
     unites : tableau de 14 quantites dans l'ordre interne (voir ORDRE_POST)
     attaques[0] = antisonde, puis les attaques saisies (utilisees seulement par la methode Standard) */
-    /* --- Profils (position + terrain) --- */
     class ProfilsFourmizzz {
-        static extraireProfil(html){
-            var doc = new DOMParser().parseFromString(html, "text/html");
-            var lien = doc.querySelector(".boite_membre a[href^='carte2.php?']") || doc.querySelector("a[href*='carte2.php']");
-            var m = lien && lien.textContent.match(/x\s*=\s*(\d+)\D+?y\s*=\s*(\d+)/);
-            if (!m && lien) m = (lien.getAttribute("href") || "").match(/x=(\d+)\D+?y=(\d+)/);
-            if (!m) m = doc.body.textContent.match(/x\s*=\s*(\d+)\s*et\s*y\s*=\s*(\d+)/i);
-            if (!m) m = html.match(/x\s*=\s*(\d+)\s*(?:et|&|&)\s*y\s*=\s*(\d+)/i);
-            if (!m) return null;
+        static async lireProfil(pseudo){
+            await ReferentielJoueurs.actualiser();
+            var joueur = ReferentielJoueurs.parPseudo(pseudo);
+            if (!joueur) throw new Error("Joueur absent du référentiel : " + pseudo);
+            var r = await fetch(location.origin + "/Membre.php?Pseudo=" + encodeURIComponent(joueur.pseudo), {credentials: "same-origin"});
+            if (!r.ok) throw new Error("Lecture du TdC : HTTP " + r.status);
+            var doc = new DOMParser().parseFromString(await r.text(), "text/html");
             var tds = doc.querySelectorAll(".tableau_score tr");
             var tdTer = tds[1] && tds[1].querySelectorAll("td")[1];
-            var com = doc.querySelector("a[href^='commerce.php?ID=']"), idm = com && com.getAttribute("href").match(/\d+/);
-            return {x: parseInt(m[1], 10), y: parseInt(m[2], 10), terrain: tdTer ? nombre(tdTer.textContent) : 0, id: idm ? idm[0] : null};
+            if (!tdTer || !/\d/.test(tdTer.textContent)) throw new Error("TdC actuel de la cible introuvable.");
+            return {pseudo: joueur.pseudo, x: joueur.x, y: joueur.y, id: joueur.id, terrain: nombre(tdTer.textContent)};
         }
-        static lireProfil(pseudo){
-            return fetch(location.origin + "/Membre.php?Pseudo=" + encodeURIComponent(pseudo), {credentials: "same-origin"}).then(function(r){ return r.text(); }).then(function(html){
-                if (html.indexOf("Aucun joueurs avec le pseudo") >= 0) throw "profil";
-                var p = extraireProfil(html);
-                if (!p) throw "profil";
-                return p;
-            });
-        }
-        static lireMaPosition(){
-            var cle = "fz_chasseurs_moi";
-            try{
-                var c = JSON.parse(localStorage.getItem(cle));
-                if (c && c.pseudo === MOI && typeof c.x == "number" && typeof c.y == "number") return Promise.resolve(c);
-            }catch(e){}
-            function sauver(p){
-                var res = {pseudo: MOI, x: p.x, y: p.y};
-                try{ localStorage.setItem(cle, JSON.stringify(res)); }catch(e){}
-                return res;
-            }
-            return lireProfil(MOI).then(sauver).catch(function(){
-                /* secours 1 : profil sans parametre, secours 2 : donnees d'Outiiil, secours 3 : saisie manuelle */
-                return fetch(location.origin + "/Membre.php", {credentials: "same-origin"}).then(function(r){ return r.text(); }).then(function(h){
-                    var p = extraireProfil(h);
-                    if (!p) throw "profil";
-                    return sauver(p);
-                });
-            }).catch(function(){
-                try{
-                    var o = JSON.parse(localStorage.getItem("outiiil_joueur"));
-                    if (o && typeof o.x == "number" && typeof o.y == "number") return sauver(o);
-                }catch(e){}
-                var saisie = prompt("Chasseurs : position de votre compte introuvable.\nEntrez-la sous la forme x,y (ex : 120,345). Elle sera mémorisée.");
-                var m = saisie && saisie.match(/(\d+)\D+(\d+)/);
-                if (!m) throw "profil";
-                return sauver({x: parseInt(m[1], 10), y: parseInt(m[2], 10)});
-            });
+        static async lireMaPosition(){
+            await ReferentielJoueurs.actualiser();
+            var joueur = ReferentielJoueurs.parPseudo(MOI);
+            if (!joueur) throw new Error("Votre pseudo est absent du référentiel : " + MOI);
+            return joueur;
         }
     }
-    const extraireProfil = ProfilsFourmizzz.extraireProfil.bind(ProfilsFourmizzz);
     const lireProfil = ProfilsFourmizzz.lireProfil.bind(ProfilsFourmizzz);
     const lireMaPosition = ProfilsFourmizzz.lireMaPosition.bind(ProfilsFourmizzz);
     function pageAttaquer(){
@@ -10042,8 +10137,8 @@ lancer('CHASSEURS', function () {
         var enRoute = (document.getElementById("centre") || document.body).textContent.split(/- Vous allez attaquer|- Des renforts arrivent/g).length;
         Promise.all([
             lireNiveaux().catch(function(){ return {rech: []}; }),
-            lireMaPosition().catch(function(){ throw "position de votre compte introuvable (profil)"; }),
-            lireProfil(pseudoCible).catch(function(){ throw "profil de la cible introuvable (" + pseudoCible + ")"; })
+            lireMaPosition(),
+            lireProfil(pseudoCible)
         ]).then(function(r){
             if (document.getElementById("o_prepaFlood") || document.getElementById("o_btnSynchro") || document.getElementById("fz_prepaFlood")){
                 erreur("Outiiil est actif sur cette page : désactivez-le pour utiliser le lanceur de ce script.");
@@ -10056,7 +10151,9 @@ lancer('CHASSEURS', function () {
         var nbAttaque = va + 2 - enRoute;                      // nombre d'etapes possibles + 1 (rang 0 = antisonde)
         var trajet = tempsTrajet(va, moi, cible);
         var mienTdc = nombre((document.getElementById("quantite_tdc") || {}).textContent);
-        var idCible = (location.search.match(/Attaquer=(\d+)/) || [])[1] || cible.id;
+        var idPage = (location.search.match(/Attaquer=(\d+)/) || [])[1];
+        if (idPage && Number(idPage) !== cible.id) throw new Error("ID de la cible incohérent avec le référentiel.");
+        var idCible = cible.id;
         var methodeInit = METHODE_FLOOD_DEFAUT;
         /* ---- styles ---- */
         var st = document.createElement("style");
@@ -10530,7 +10627,8 @@ lancer('CHASSEURS', function () {
                 labelType: estRouge ? "Rouge (Retour)" : "Vert (À flooder)",
                 rang: classement.rangs[cle] || null,
                 terrain: m.terrain,
-                idAttaque: m.idAttaque,
+                idPage: m.idAttaque,
+                idAttaque: null,
                 profil: null,
                 trajetSec: 999999
             });
@@ -10590,7 +10688,7 @@ lancer('CHASSEURS', function () {
                 return;
             }
 
-            var selectionActive = candidatsBruts.filter(function (c) { return !!etatSelection[c.cle]; });
+            var selectionActive = candidatsBruts.filter(function (c) { return !!(moiPosCache && c.profil && c.idAttaque && etatSelection[c.cle]); });
             var sim = evaluerSequenceMultiflood(selectionActive, tdcCourant, methCourante);
 
             var html = '<table style="width:100%;border-collapse:collapse;">' +
@@ -10605,19 +10703,22 @@ lancer('CHASSEURS', function () {
 
             var triees = candidatsBruts.slice().sort(function (a, b) { return a.trajetSec - b.trajetSec; });
             triees.forEach(function (c) {
-                var coche = !!etatSelection[c.cle];
+                var disponible = !!(moiPosCache && c.profil && c.idAttaque);
+                var coche = disponible && !!etatSelection[c.cle];
                 var infoSeq = sim.etats[c.cle];
                 var bloqueeParSequence = coche && infoSeq && !infoSeq.valide;
                 var bg = c.type === "rouge" ? COULEUR_ROUGE : COULEUR_VERT;
                 var trajetTxt = (c.trajetSec < 999999) ? dureeCourte(c.trajetSec) : "?";
-                var porteeTxt = !coche
+                var porteeTxt = !disponible
+                    ? '<span style="color:#C5130F;">Référentiel indisponible ou ID incohérent</span>'
+                    : !coche
                     ? '<span style="color:#666;">Non sélectionné</span>'
                     : (infoSeq && infoSeq.valide
                         ? '<span style="color:#2e6f2e;font-weight:bold;">✓ ' + infoSeq.raison + '</span>'
                         : '<span style="color:#C5130F;font-weight:bold;">⚠ ' + (infoSeq ? infoSeq.raison : "Hors de portée") + '</span>');
 
                 html += '<tr style="background:' + bg + ';border-bottom:1px solid rgba(0,0,0,0.08);">' +
-                    '<td><input type="checkbox" class="fz_mf_chk" data-cle="' + c.cle + '"' + (coche ? ' checked' : '') + '></td>' +
+                    '<td><input type="checkbox" class="fz_mf_chk" data-cle="' + c.cle + '"' + (coche ? ' checked' : '') + (disponible ? '' : ' disabled') + '></td>' +
                     '<td><strong>' + (c.rang ? ("[" + c.rang + "] ") : "") + c.pseudo + '</strong></td>' +
                     '<td>' + c.labelType + '</td>' +
                     '<td>' + formater(c.terrain) + '</td>' +
@@ -10638,36 +10739,61 @@ lancer('CHASSEURS', function () {
             });
         }
 
+        let chargementTrajets = null;
         function chargerDonneesEtTrajets(forceRefreshVa) {
+            if (chargementTrajets) return chargementTrajets;
+            if (!candidatsBruts.length) {
+                document.getElementById("fz_mf_lancer").disabled = true;
+                rendreListe();
+                return Promise.resolve();
+            }
             if (forceRefreshVa) {
                 try { localStorage.removeItem("fz_chasseurs_va"); } catch (e) {}
                 try { localStorage.removeItem("fz_chasseurs_niveaux"); } catch (e) {}
             }
-            Promise.all([
+            var statutEl = document.getElementById("fz_mf_statut");
+            var boutonVa = document.getElementById("fz_mf_refreshVa");
+            var boutonLancer = document.getElementById("fz_mf_lancer");
+            boutonVa.disabled = true;
+            boutonLancer.disabled = true;
+            chargementTrajets = Promise.all([
                 lireVitesseAttaqueMultiflood(),
-                lireMaPosition().catch(function () { return null; })
+                lireMaPosition()
             ]).then(function (res) {
                 var vaVal = (typeof res[0] == "number") ? res[0] : 0;
                 var vaInput = document.getElementById("fz_mf_va");
                 if (vaInput) vaInput.value = vaVal;
                 moiPosCache = res[1];
-
-                if (!moiPosCache) return;
-                return Promise.all(candidatsBruts.map(function (c) {
-                    if (c.profil) {
-                        c.trajetSec = tempsTrajet(vaVal, moiPosCache, c.profil);
-                        return Promise.resolve();
+                var absents = 0;
+                candidatsBruts.forEach(function (c) {
+                    var p = ReferentielJoueurs.parPseudo(c.pseudo);
+                    if (!p || (c.idPage && Number(c.idPage) !== p.id)) {
+                        c.profil = null;
+                        c.idAttaque = null;
+                        c.trajetSec = 999999;
+                        absents++;
+                        return;
                     }
-                    return lireProfil(c.pseudo).then(function (p) {
-                        c.profil = p;
-                        if (p.terrain) c.terrain = p.terrain;
-                        if (!c.idAttaque && p.id) c.idAttaque = p.id;
-                        c.trajetSec = tempsTrajet(vaVal, moiPosCache, p);
-                    }).catch(function () {});
-                }));
-            }).catch(function () {}).then(function () {
+                    c.profil = p;
+                    c.idAttaque = p.id;
+                    c.trajetSec = tempsTrajet(vaVal, moiPosCache, p);
+                });
+                statutEl.textContent = absents ? absents + " cible(s) absente(s) ou incohérente(s) dans le référentiel." : "";
+            }).catch(function (e) {
+                moiPosCache = null;
+                candidatsBruts.forEach(function (c) {
+                    c.profil = null;
+                    c.idAttaque = null;
+                    c.trajetSec = 999999;
+                });
+                statutEl.textContent = "Référentiel joueurs : " + (e.message || e);
+            }).finally(function () {
+                chargementTrajets = null;
+                boutonVa.disabled = false;
+                boutonLancer.disabled = !moiPosCache || !candidatsBruts.some(function (c) { return c.profil && c.idAttaque; });
                 rendreListe();
             });
+            return chargementTrajets;
         }
 
         chargerDonneesEtTrajets(false);
@@ -10680,7 +10806,7 @@ lancer('CHASSEURS', function () {
         document.getElementById("fz_mf_tdc").addEventListener("input", rendreListe);
         document.getElementById("fz_mf_methode").addEventListener("change", rendreListe);
 
-        
+
 
         document.getElementById("fz_mf_toutDecocher").addEventListener("click", function () {
             candidatsBruts.forEach(function (c) { etatSelection[c.cle] = false; });
@@ -10717,7 +10843,7 @@ lancer('CHASSEURS', function () {
             var methCourante = parseInt(document.getElementById("fz_mf_methode").value, 10) || 0;
             var vaCourante = Math.max(0, parseInt((document.getElementById("fz_mf_va") || {}).value, 10) || 0);
             recalculerTrajets();
-            var selection = candidatsBruts.filter(function (c) { return !!etatSelection[c.cle]; });
+            var selection = candidatsBruts.filter(function (c) { return !!(moiPosCache && c.profil && c.idAttaque && etatSelection[c.cle]); });
             var sim = evaluerSequenceMultiflood(selection, tdcCourant, methCourante);
 
             var aEnvoyer = sim.ordonnees.filter(function (c) {
@@ -13089,14 +13215,6 @@ lancer('CONVOIS', function () {
     }
   }
 
-  async function idJoueur(pseudo) {
-    try {
-      const r = await fetch('/Membre.php?Pseudo=' + encodeURIComponent(pseudo), { credentials: 'same-origin' });
-      const m = (await r.text()).match(/commerce\.php\?ID=(\d+)/);
-      return m ? m[1] : null;
-    } catch (e) { return null; }
-  }
-
   // ---------- Affichage ----------
   async function charger() {
     corps.textContent = 'Chargement…';
@@ -13130,8 +13248,19 @@ lancer('CONVOIS', function () {
       let courant = null;
       for (let i = debut; i < liste.length; i++) { if (!termine(liste[i])) { courant = liste[i]; break; } }
       const actif = l => !termine(l) && (l === courant || !!maj[cle(l)]);
-      const ids = {};
-      await Promise.all(lignes.filter(actif).map(async l => { ids[cle(l)] = await idJoueur(l.pseudo); }));
+      const ids = Object.create(null);
+      const actifs = lignes.filter(actif);
+      let avertissement = '';
+      if (actifs.length) {
+        try {
+          await ReferentielJoueurs.actualiser();
+          actifs.forEach(l => { ids[cle(l)] = ReferentielJoueurs.parPseudo(l.pseudo)?.id ?? null; });
+          if (actifs.some(l => !ids[cle(l)])) avertissement = 'Certains joueurs ne figurent pas dans le référentiel. Le lien Fiche reste disponible.';
+        } catch (e) {
+          avertissement = 'Référentiel joueurs indisponible. Les liens Fiche restent disponibles.';
+          console.warn('[CONVOIS]', e);
+        }
+      }
       const suffixe = !courant ? ' – tout est livré'
         : (cle(courant) !== dest ? ' – tour de ' + courant.pseudo : '');
 
@@ -13156,6 +13285,11 @@ lancer('CONVOIS', function () {
       corps.innerHTML = '<h3>T' + sujet.t + ' → ' + sujet.pseudo + suffixe + '</h3><table><thead><tr>' +
         '<th>Pseudo</th><th>Construction</th><th>À livrer</th><th>Reçu</th><th>Envoi</th></tr></thead><tbody>' +
         rows + '</tbody></table>';
+      if (avertissement) {
+        const info = document.createElement('p');
+        info.textContent = avertissement;
+        corps.appendChild(info);
+      }
     } catch (e) {
       corps.textContent = 'Erreur : ' + e.message;
       console.error('[CONVOIS]', e);
@@ -13171,7 +13305,7 @@ lancer('MENU', function () {
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.28.4';
+  const VERSION = '1.28.5';
   const DATE_VERSION = '';
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
   const URL_API_COMMITS = 'https://api.github.com/repos/Chutjetedis/Darkfourmis/commits/main';
@@ -13395,6 +13529,14 @@ lancer('MENU', function () {
             <button type="button" class="bouton" id="forcer">Mettre à jour</button>
           </div>
         </div>
+        <div class="bloc">
+          <div><b>Référentiel joueurs</b></div>
+          <div class="statut" id="referentielStatut"></div>
+          <div class="actions">
+            <button type="button" class="bouton" id="referentielActualiser">Actualiser si expiré</button>
+            <button type="button" class="bouton" id="referentielExporter">Exporter JSON</button>
+          </div>
+        </div>
         <div id="liste"></div>
         <p class="note" id="note">Coche ou décoche un outil : le changement s'applique après rechargement de la page.</p>
         <div class="actions"><button type="button" class="bouton" id="aideBtn">❓ Aide</button><button type="button" class="bouton" id="recharger">Recharger la page</button></div>
@@ -13488,6 +13630,33 @@ lancer('MENU', function () {
     $('recharger').addEventListener('click', () => location.reload());
     $('verifier').addEventListener('click', verifier);
     $('forcer').addEventListener('click', forcer);
+    $('referentielActualiser').addEventListener('click', async () => {
+      const bouton = $('referentielActualiser');
+      bouton.disabled = true;
+      $('referentielStatut').textContent = 'Chargement du référentiel…';
+      try {
+        await ReferentielJoueurs.actualiser();
+        afficherReferentiel();
+      } catch (e) {
+        $('referentielStatut').textContent = 'Actualisation impossible : ' + e.message;
+        $('referentielExporter').disabled = true;
+      } finally {
+        bouton.disabled = false;
+      }
+    });
+    $('referentielExporter').addEventListener('click', () => {
+      try { ReferentielJoueurs.exporter(); }
+      catch (e) { $('referentielStatut').textContent = e.message; }
+    });
+  }
+
+  function afficherReferentiel() {
+    const donnees = ReferentielJoueurs.charger(true);
+    const valide = ReferentielJoueurs.estValide(donnees);
+    $('referentielExporter').disabled = !valide;
+    $('referentielStatut').textContent = !donnees
+      ? ReferentielJoueurs.SERVEUR + ' · Aucun référentiel enregistré'
+      : ReferentielJoueurs.SERVEUR + ' · ' + donnees.joueurs.length.toLocaleString('fr-FR') + ' joueurs · ' + (valide ? 'Valide jusqu’au ' : 'Expiré le ') + new Date(donnees.actualisation + ReferentielJoueurs.VALIDITE).toLocaleString('fr-FR');
   }
 
   async function verifier() {
@@ -13570,6 +13739,7 @@ lancer('MENU', function () {
     const courante = infoVersionChargee();
     $('vc').textContent = courante.version;
     $('dc').textContent = courante.date ? '(' + courante.date + ')' : '';
+    afficherReferentiel();
     hote.style.display = '';
   }
   function fermer() { if (hote) hote.style.display = 'none'; }
