@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fourmizzz - Boîte à outils
 // @namespace    fourmizzz-boite-a-outils
-// @version      1.38.6
+// @version      1.44.0
 // @author       Darkfourmis
 // @description  Tous mes outils Fourmizzz en un seul script : prévisions, arrivées, chasse, armée, tableau de bord et horloge réglable pilotés depuis le menu Outils.
 // @match        *://*.fourmizzz.fr/*
@@ -11,7 +11,7 @@
 // ==/UserScript==
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FOURMIZZZ - BOÎTE À OUTILS  (v1.38.6)
+   FOURMIZZZ - BOÎTE À OUTILS  (v1.44.0)
    Pour demander une correction, il suffit de citer le NOM DU MODULE ci-dessous.
    Chaque module est indépendant (variables séparées) : une panne dans l'un
    n'empêche pas les autres de fonctionner (erreur visible dans la console).
@@ -29,7 +29,8 @@
    MODULE CHAINE-TDC             Création chaîne TdC : met à jour et publie le récapitulatif (menu Alliance).
    MODULE CONVOIS                Page Convois : tableau des livraisons du sujet Tnn du forum d'alliance (bouton Envoyer, joueur suivant) + suivi des demandes du sujet « Demande convois… ».
    MODULE AJUSTER-TABLEAU-MEMBRES Page Membres : le tableau tient dans la largeur du téléphone (toutes les colonnes gardées).
-   MODULE LANCEUR-CHASSES        En cours de construction : interrupteur prêt dans le menu Outils (Combat), aucune fonction pour l'instant.
+   MODULE LANCEUR-CHASSES        Page Ressources (s1) : calcul et envoi des chasses (repris d'Outiiil).
+   MODULE SIMULATEUR             Menu Alliance → Simulateur : onglets Combat et Chasse (aucun envoi).
    MODULE 6 · REPLACER-ARMEE     Page Armée : bouton « Replacer l'armée » (antisonde, repris d'Outiiil).
                                  Réglages : champs Terrain / Dôme à côté du bouton (défauts DEFAUT_TERRAIN, DEFAUT_DOME)
    MODULE 7 · EXPORT-ARMEE     Page Armée : bouton « Exporter armée » autonome (lieux, Armes/Bouclier, troupes, stats).
@@ -74,7 +75,8 @@ const MODULES = [
     {nom: "REPLIER-COLONIES", icone: "📦", titre: "Replier les colonies", aide: "Cache la liste des colonies derrière un bouton", ou: "Profil d’un joueur (page Membre)"},
     {nom: "AJUSTER-TABLEAU-MEMBRES", icone: "<svg viewBox='0 0 64 64' width='24' height='24' aria-hidden='true'><path d='M18 4H38L46 12V46H18Z' fill='#FFFDF5' stroke='#5A4326' stroke-width='3' stroke-linejoin='round'/><path d='M38 4V12H46' fill='#E7D6A2' stroke='#5A4326' stroke-width='3' stroke-linejoin='round'/><rect x='22' y='18' width='20' height='22' fill='#FFFDF5' stroke='#5A4326' stroke-width='2.4'/><rect x='22' y='18' width='20' height='7' fill='#5AA33F' stroke='#5A4326' stroke-width='2.4'/><path d='M22 32H42M32 18V40' fill='none' stroke='#5A4326' stroke-width='2.4'/><path d='M7 56H57M15 49L7 56L15 63M49 49L57 56L49 63' fill='none' stroke='#5A4326' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/></svg>", titre: "Ajuster tableau membre", aide: "Le tableau des membres tient dans la largeur du téléphone", ou: "Alliance → Membres (téléphone)"},
     {nom: "CHASSEURS", icone: "🎯", titre: "Chasseurs", aide: "File de chasse, stats armée, synchro/flood et multiflood", ou: "Menu Alliance → Chasseurs, Armée, Attaquer"},
-    {nom: "LANCEUR-CHASSES", icone: "<svg viewBox='0 0 64 64' width='24' height='24' aria-hidden='true'><path d='M4 60L6 22L17 60Z' fill='#7CC04B'/><path d='M10 60L14 8L23 60Z' fill='#9BD05A'/><path d='M41 60L50 8L55 60Z' fill='#9BD05A'/><path d='M47 60L58 22L61 60Z' fill='#7CC04B'/><path d='M30 10Q26 3 19 3M34 10Q38 3 45 3' fill='none' stroke='#3B2A1E' stroke-width='3' stroke-linecap='round'/><path d='M28 22L17 15M28 27L14 30L9 36M29 31L18 42L14 50M36 22L47 15M36 27L50 30L55 36M35 31L46 42L50 50' fill='none' stroke='#3B2A1E' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/><circle cx='32' cy='14' r='6' fill='#3B2A1E'/><ellipse cx='32' cy='26' rx='6' ry='7' fill='#3B2A1E'/><ellipse cx='32' cy='44' rx='8' ry='11' fill='#3B2A1E'/><path d='M13 60Q18 53 22 49Q25 54 26 60Z' fill='#3E9B3A'/><path d='M38 60Q42 53 47 49Q50 54 51 60Z' fill='#3E9B3A'/><path d='M28 60Q31 54 32 52Q34 55 36 60Z' fill='#2F7D32'/><rect x='3' y='58' width='58' height='4' rx='2' fill='#2F6B24'/></svg>", titre: "Lanceur de chasses", aide: "En cours de construction : pas encore disponible", ou: "En cours de construction"},
+    {nom: "LANCEUR-CHASSES", icone: "<svg viewBox='0 0 64 64' width='24' height='24' aria-hidden='true'><path d='M4 60L6 22L17 60Z' fill='#7CC04B'/><path d='M10 60L14 8L23 60Z' fill='#9BD05A'/><path d='M41 60L50 8L55 60Z' fill='#9BD05A'/><path d='M47 60L58 22L61 60Z' fill='#7CC04B'/><path d='M30 10Q26 3 19 3M34 10Q38 3 45 3' fill='none' stroke='#3B2A1E' stroke-width='3' stroke-linecap='round'/><path d='M28 22L17 15M28 27L14 30L9 36M29 31L18 42L14 50M36 22L47 15M36 27L50 30L55 36M35 31L46 42L50 50' fill='none' stroke='#3B2A1E' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/><circle cx='32' cy='14' r='6' fill='#3B2A1E'/><ellipse cx='32' cy='26' rx='6' ry='7' fill='#3B2A1E'/><ellipse cx='32' cy='44' rx='8' ry='11' fill='#3B2A1E'/><path d='M13 60Q18 53 22 49Q25 54 26 60Z' fill='#3E9B3A'/><path d='M38 60Q42 53 47 49Q50 54 51 60Z' fill='#3E9B3A'/><path d='M28 60Q31 54 32 52Q34 55 36 60Z' fill='#2F7D32'/><rect x='3' y='58' width='58' height='4' rx='2' fill='#2F6B24'/></svg>", titre: "Lanceur de chasses", aide: "Calcule et envoie les chasses", ou: "Page Ressources"},
+    {nom: "SIMULATEUR", icone: "🧮", titre: "Simulateur", aide: "Combat et chasse, sans rien envoyer", ou: "Menu Alliance → Simulateur"}
 ];
 const CLE_MODULES = "fz_boite_modules";
 function lireDesactives() {
@@ -13396,6 +13398,886 @@ lancer('CONVOIS', function () {
   chargerDemandes().then(charger);
 }); // fin MODULE CONVOIS
 
+/* ════════════════════════════════════════════════════════════════════════════
+   MODULE LANCEUR-CHASSES — Lanceur de chasses (page Ressources, serveur s1)
+   Adapté d’Outiiil (Hraesvelg, bdienot, LesageNils), GPL-3.0.
+   https://github.com/LesageNils/Outiiil — calculs basés sur le lanceur de Calystène.
+   FZ_CHASSE (moteur de calcul) sert aussi à l’onglet Chasse du module SIMULATEUR.
+   ════════════════════════════════════════════════════════════════════════════ */
+const FZ_CHASSE = (function () {
+    'use strict';
+    const NOM_UNITE = ["Ouvrière", "Jeune Soldate Naine", "Soldate Naine", "Naine d’Élite", "Jeune Soldate", "Soldate", "Concierge", "Concierge d’Élite", "Artilleuse", "Artilleuse d’Élite", "Soldate d’Élite", "Tank", "Tank d’Élite", "Tueuse", "Tueuse d’Élite"];
+    const ATT_UNITE = [-1, 3, 5, 7, 10, 15, 1, 1, 30, 35, 24, 55, 80, 50, 55];
+    const RATIO_CHASSE = [1, 2, 3, 4, 5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 10];
+    const PERTE_MIN_CHASSE = [0.103971824, 0.066805442, 0.036854146, 0.014477073, 0.010067247, 0.008361713, 0.00751662, 0.007060666, 0.006692853, 0.006402339, 0.006090569, 0.0057788, 0.005080623];
+    const PERTE_MOY_CHASSE = [0.14183641, 0.089382202, 0.065595625, 0.037509208, 0.024982573, 0.018532185, 0.014281932, 0.011725921, 0.010437083, 0.009834768, 0.009339662, 0.008844556, 0.008502895];
+    const PERTE_MAX_CHASSE = [0.33333334, 0.176739357, 0.113191158, 0.08245817, 0.051342954, 0.036955988, 0.03395735, 0.032083615, 0.026461955, 0.024588162, 0.021774264, 0.018960366, 0.017190797];
+    const ORDRE_UNITE_CHASSE = [10, 3, 4, 1, 12, 7, 5, 13, 11, 9, 8, 6, 2];
+    const ORDRE_XP_CHASSE = [10, 3, 4, 1, 12, 7, 5];
+    const REPLIQUE_CHASSE = [0, 0, 0, 0.016, 0.093, 0.345, 0.577777778, 0.753, 0.837, 0.874, 0.937, 0.96, 0.989];
+    const NOM_RAC_UNITE = ["Ouvrière", "JSN", "SN", "NE", "JS", "S", "C", "CE", "A", "AE", "SE", "Tk", "TkE", "Tu", "TuE"];
+    const NOM_UNITES = ["Ouvrières", "Jeunes Soldates Naines", "Soldates Naines", "Naines d’Elites", "Jeunes Soldates", "Soldates", "Concierges", "Concierges d’élites", "Artilleuses", "Artilleuses d’élites", "Soldates d’élites", "Tanks", "Tanks d’élites", "Tueuses", "Tueuses d’élites"];
+    const ORDRE_ENVOI = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 11, 6];
+    const format = n => Math.round(n).toLocaleString('fr-FR');
+    const doc = html => new DOMParser().parseFromString(html, 'text/html');
+    const normaliser = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’`´]/g, "'").replace(/s\b/g, '').replace(/\s+/g, ' ').trim();
+    const indexUnite = s => NOM_UNITE.findIndex((nom, i) => [nom, NOM_UNITES[i], NOM_RAC_UNITE[i]].some(n => normaliser(n) === normaliser(s))) - 1;
+    const pause = ms => new Promise(r => setTimeout(r, ms));
+    function entier(n, nom) {
+        if (!Number.isSafeInteger(n) || n < 0) throw new Error(`${nom} : valeur hors limites.`);
+        return n;
+    }
+    function lire(s, nom, auto = false) {
+        const v = String(s ?? '').trim().replace(/\s/g, '');
+        if (!v && auto) return 0;
+        if (!/^\d+$/.test(v)) throw new Error(`${nom} : entier positif ou nul attendu.`);
+        return entier(Number(v), nom);
+    }
+    function lireJeu(s, nom) {
+        return lire(String(s).trim().replace(/^niveau\s*:?\s*/i, '').replace(/\s*cm[²2]\s*$/i, ''), nom);
+    }
+    function attaqueBase(unites) {
+        return entier(unites.reduce((s, n, i) => s + n * ATT_UNITE[i + 1], 0), 'Attaque de base');
+    }
+    function attaque(unites, profil) {
+        const base = attaqueBase(unites);
+        return entier(base + Math.round(base * profil[2] / 10), 'Attaque totale');
+    }
+    function difficultes(tdc, nombre, hf) {
+        entier(tdc + nombre * hf, 'Terrain final');
+        return Array.from({ length: nombre }, (_, i) => {
+            const depart = tdc + hf * i;
+            const d = (hf + depart * 0.01) * Math.pow(1.04, Math.round(Math.log(depart / 50) / Math.log(Math.pow(10, 0.1)))) * 3;
+            if (!(d > 0) || !Number.isFinite(d)) throw new Error('Difficulté invalide.');
+            return d;
+        });
+    }
+    function pertes(d, ratio, profil, table) {
+        return d * table[RATIO_CHASSE.indexOf(ratio)] / (10 + profil[1]) * 10;
+    }
+    function jsnRequis(d, ratio, profil, margePct = 0) {
+        return Math.ceil(pertes(d, ratio, profil, PERTE_MAX_CHASSE) * (1 + margePct / 100));
+    }
+    function partager(n, poids) {
+        const total = poids.reduce((a, b) => a + b, 0);
+        let cumul = 0, places = 0;
+        return poids.map((p, i) => {
+            cumul += p;
+            const fin = i === poids.length - 1 ? n : Math.max(places, Math.min(n, Math.floor(n * (cumul / total))));
+            const part = fin - places;
+            places = fin;
+            return part;
+        });
+    }
+    function valider(lignes, stock, ds, ratio, profil, margePct = 0) {
+        return lignes.length === ds.length && lignes.every((l, i) => l.length === 14 && l.every(n => Number.isSafeInteger(n) && n >= 0) && l[0] >= jsnRequis(ds[i], ratio, profil, margePct) && attaque(l, profil) / ds[i] >= ratio) && stock.every((n, u) => lignes.reduce((s, l) => s + l[u], 0) === n);
+    }
+    function repartir(stock, ds, ratio, profil, xp, margePct = 0) {
+        const minima = ds.map(d => jsnRequis(d, ratio, profil, margePct));
+        if (minima.reduce((a, b) => a + b, 0) > stock[0]) return null;
+        const base = attaqueBase(stock);
+        const requis = ds.map(d => Math.ceil(d * ratio / (1 + profil[2] / 10)));
+        const ordre = xp ? ORDRE_UNITE_CHASSE.filter(u => !ORDRE_XP_CHASSE.includes(u)).concat(ORDRE_XP_CHASSE, 0) : ORDRE_UNITE_CHASSE.concat(0);
+        function essayer(proportionnel, repartirXp) {
+            const restant = stock.slice();
+            const lignes = minima.map(n => {
+                const l = Array(14).fill(0);
+                l[0] = n;
+                restant[0] -= n;
+                return l;
+            });
+            const objectifs = proportionnel ? partager(base, ds).map((n, i) => Math.max(n, requis[i])) : requis;
+            if (repartirXp) {
+                for (const u of ORDRE_XP_CHASSE) {
+                    const parts = partager(stock[u], ds);
+                    for (let i = 0; i < ds.length; i++) {
+                        const n = Math.min(parts[i], restant[u], Math.max(0, Math.floor((objectifs[i] - attaqueBase(lignes[i])) / ATT_UNITE[u + 1])));
+                        lignes[i][u] += n;
+                        restant[u] -= n;
+                    }
+                }
+            }
+            for (let i = ds.length - 1; i >= 0; i--) {
+                let manque = objectifs[i] - attaqueBase(lignes[i]);
+                for (const arrondi of [Math.floor, Math.ceil]) {
+                    for (const u of ordre) {
+                        if (manque <= 0) break;
+                        const n = Math.min(restant[u], arrondi(manque / ATT_UNITE[u + 1]));
+                        lignes[i][u] += n;
+                        restant[u] -= n;
+                        manque -= n * ATT_UNITE[u + 1];
+                    }
+                }
+                if (attaque(lignes[i], profil) / ds[i] < ratio) return null;
+            }
+            for (let u = 0; u < 14; u++) {
+                const parts = partager(restant[u], ds);
+                for (let i = 0; i < ds.length; i++) lignes[i][u] += parts[i];
+            }
+            return valider(lignes, stock, ds, ratio, profil, margePct) ? lignes : null;
+        }
+        function proportionnelle() {
+            const lignes = minima.map(n => [n, ...Array(13).fill(0)]);
+            for (let u = 0; u < 14; u++) {
+                const parts = partager(stock[u] - (u === 0 ? minima.reduce((a, b) => a + b, 0) : 0), ds);
+                parts.forEach((n, i) => { lignes[i][u] += n; });
+            }
+            return valider(lignes, stock, ds, ratio, profil, margePct) ? lignes : null;
+        }
+        return essayer(true, xp) || essayer(false, xp) || proportionnelle();
+    }
+    function calculer(stock, tdc, ratio, fixNb, fixHf, reste, profil, xp, margePct = 0) {
+        if (!tdc || !RATIO_CHASSE.includes(ratio) || reste < 1 || fixNb > reste || !attaque(stock, profil)) throw new Error('Terrain, armée, ratio ou nombre de chasses invalide.');
+        const puissance = attaque(stock, profil);
+        function evaluer(n, hf) {
+            if (hf < 1 || hf > Math.floor((Number.MAX_SAFE_INTEGER - tdc) / n)) return null;
+            const ds = difficultes(tdc, n, hf);
+            if (puissance / ds.reduce((s, d) => s + d, 0) < ratio) return null;
+            const lignes = repartir(stock, ds, ratio, profil, xp, margePct);
+            return lignes ? { nb: n, hf, ds, lignes } : null;
+        }
+        let maximum = fixNb || reste;
+        if (!fixNb && !fixHf) {
+            maximum = 1;
+            const reference = Math.max(1, Math.round(tdc * 0.3));
+            while (maximum < reste && evaluer(maximum + 1, reference)) maximum++;
+        }
+        for (let n = maximum; n >= (fixNb || 1); n--) {
+            if (fixHf) {
+                const p = evaluer(n, fixHf);
+                if (p) return p;
+                continue;
+            }
+            let meilleur = evaluer(n, 1);
+            if (!meilleur) continue;
+            let bas = 1, haut = Math.floor((Number.MAX_SAFE_INTEGER - tdc) / n);
+            while (bas < haut) {
+                const milieu = bas + Math.ceil((haut - bas) / 2);
+                const p = evaluer(n, milieu);
+                if (p) {
+                    meilleur = p;
+                    bas = milieu;
+                } else haut = milieu - 1;
+            }
+            return meilleur;
+        }
+        throw new Error('Aucune répartition valide trouvée : réduisez le terrain, le nombre de chasses, la marge JSN ou les JSN réservées.');
+    }
+    async function requete(url, options = {}) {
+        const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...options });
+        if (!r.ok) throw new Error(`${url} : HTTP ${r.status}.`);
+        const html = await r.text();
+        if (html.includes('Une autre action est en cours')) throw new Error(`${url} : une autre action est en cours.`);
+        return html;
+    }
+    function lireArmee(page) {
+        const stock = Array(14).fill(0), vus = new Set();
+        const lignes = Array.from(page.querySelectorAll(".simulateur tr[align='center']")).slice(0, 14);
+        for (const tr of lignes) {
+            const label = tr.querySelector('.pas_sur_telephone');
+            if (!label) continue;
+            const u = indexUnite(label.textContent);
+            if (u < 0) throw new Error(`Troupe non reconnue : ${label.textContent.trim()}.`);
+            if (vus.has(u)) throw new Error(`Troupe en double : ${NOM_UNITE[u + 1]}.`);
+            vus.add(u);
+            for (const span of tr.querySelectorAll('td span')) {
+                if (span.contains(label) || label.contains(span) || span.querySelector('span') || !/\d/.test(span.textContent)) continue;
+                stock[u] = entier(stock[u] + lireJeu(span.textContent, NOM_UNITE[u + 1]), 'Effectif');
+            }
+        }
+        if (vus.size !== 14) throw new Error(`Armée : ${vus.size}/14 catégories reconnues. Manquantes : ${NOM_UNITE.slice(1).filter((_, i) => !vus.has(i)).join(', ')}.`);
+        return stock;
+    }
+    function lireProfil(page) {
+        const lignes = Array.from(page.querySelectorAll('.ligneAmelioration'));
+        const profil = [];
+        for (const i of [1, 2, 5]) {
+            const n = lignes[i]?.querySelector('.niveau_amelioration');
+            if (!n) throw new Error(`Laboratoire : niveau de recherche ${i} introuvable.`);
+            profil[i] = lireJeu(n.textContent, `Recherche ${i}`);
+        }
+        if (profil[5] > 1000) throw new Error('Niveau de vitesse de chasse incohérent.');
+        return profil;
+    }
+    function lireRessources(page) {
+        const tdc = page.querySelector('#quantite_tdc'), bloc = page.querySelector('#boite_tdc');
+        if (!tdc || !bloc) throw new Error('Terrain ou boîte des chasses introuvable.');
+        return { terrain: lireJeu(tdc.textContent, 'Terrain actuel'), enCours: (bloc.textContent.match(/Vos\s+chasseuses\s+vont\s+conquérir/gi) || []).length };
+    }
+    let dernierJeton = null;
+    async function envoyerChasse(ligne, terrain) {
+        const page = doc(await requete('/AcquerirTerrain.php'));
+        const jetons = page.querySelectorAll('#t');
+        const jeton = jetons[jetons.length - 1];
+        const nom = jeton?.getAttribute('name'), valeur = jeton?.getAttribute('value');
+        if (!nom || !valeur) throw new Error('AcquerirTerrain.php : dernier jeton #t introuvable ou vide. Aucun POST envoyé.');
+        if (dernierJeton === valeur) throw new Error('Le serveur a retourné le jeton précédent. Aucun POST envoyé.');
+        if (['ChoixArmee', 'AcquerirTerrain', ...ORDRE_ENVOI.map((_, i) => `unite${i + 1}`)].includes(nom)) throw new Error('Nom du jeton incohérent.');
+        const corps = new URLSearchParams({ [nom]: valeur, ChoixArmee: '1', AcquerirTerrain: String(terrain) });
+        ORDRE_ENVOI.forEach((u, i) => corps.set(`unite${i + 1}`, String(ligne[u])));
+        dernierJeton = valeur;
+        console.info('[Lanceur de chasses] POST AcquerirTerrain.php', { terrain, unites: ligne.slice() });
+        try {
+            const html = await requete('/AcquerirTerrain.php', { method: 'POST', body: corps });
+            const pageRetour = doc(html);
+            const texte = (pageRetour.body?.textContent || '').replace(/\s+/g, ' ');
+            if (!html.includes('La chasse est lancée.') && !texte.includes('La chasse est lancée.')) {
+                const messages = Array.from(pageRetour.querySelectorAll('.erreur, .error, .message, .alerte, .red, #centre strong')).map(e => e.textContent.trim()).filter(Boolean).join(' | ').slice(0, 400);
+                throw new Error('Confirmation du jeu absente.' + (messages ? ` Message : ${messages}` : ' Consultez la réponse POST dans l’onglet Réseau.'));
+            }
+        } catch (e) {
+            throw new Error(`${e.message} Envoi non confirmé : vérifiez le jeu avant toute nouvelle tentative.`);
+        }
+    }
+
+    // Récapitulatif et tableau d’un plan, communs au lanceur et au simulateur.
+    function rendre(p, disponible, ratio, profil, margePct, terrainActuel, delaiSec) {
+        const ratios = p.lignes.map((l, i) => attaque(l, profil) / p.ds[i]);
+        const total = p.ds.reduce((a, b) => a + b, 0);
+        const duree = Math.round((terrainActuel + p.hf) * Math.pow(0.9, profil[5]));
+        const retour = s => new Date(Date.now() + s * 1000).toLocaleString('fr-FR');
+        const bouclier = p.ds.reduce((s, d) => s + jsnRequis(d, ratio, profil, margePct), 0);
+        const rep = REPLIQUE_CHASSE[RATIO_CHASSE.indexOf(ratio)];
+        const carte = (titre, valeur) => `<div class="fz-carte"><span>${titre}</span><strong>${valeur}</strong></div>`;
+        const recap = '<div class="fz-cartes">'
+            + carte('Chasses', `${p.nb} × ${format(p.hf)}`)
+            + carte('Total', `${format(p.nb * p.hf)} cm²`)
+            + carte('Durée', `${Math.floor(duree / 3600)} h ${Math.floor(duree % 3600 / 60)} min`)
+            + carte('Par jour', `${duree > 0 ? format(p.nb * p.hf / duree * 86400) : '—'} cm²`)
+            + carte('Ratio minimal', Math.min(...ratios).toFixed(3))
+            + carte('Réplique 10 %', rep >= 0.2 ? `${Math.round(100 * rep)} %` : '&lt; 20 %')
+            + carte('Pertes estimées', `${format(pertes(total, ratio, profil, PERTE_MOY_CHASSE))} JSN`)
+            + carte('Pertes min / max', `${format(pertes(total, ratio, profil, PERTE_MIN_CHASSE))} / ${format(pertes(total, ratio, profil, PERTE_MAX_CHASSE))}`)
+            + '</div>'
+            + `<p class="fz-note">Bouclier JSN réservé (+${margePct} %) : <b>${format(bouclier)}</b><br>`
+            + `Premier retour : ${retour(duree)}<br>Dernier retour au plus tôt : ${retour(duree + (p.nb - 1) * delaiSec)}</p>`;
+        const cols = disponible.map((_, i) => i).filter(i => disponible[i]);
+        const table = `<table><tr><th>Chasse</th><th>Ratio</th>${cols.map(i => `<th title="${NOM_UNITE[i + 1]}">${NOM_RAC_UNITE[i + 1]}</th>`).join('')}</tr>`
+            + p.lignes.map((l, n) => `<tr data-ligne="${n}"><td>${n + 1}</td><td>${ratios[n].toFixed(3)}</td>${cols.map(i => `<td>${l[i] ? format(l[i]) : ''}</td>`).join('')}</tr>`).join('')
+            + '</table>';
+        return { recap, table };
+    }
+
+    return {
+        NOM_UNITE, NOM_UNITES, NOM_RAC_UNITE, ATT_UNITE, RATIO_CHASSE, REPLIQUE_CHASSE,
+        format, doc, indexUnite, lire, lireJeu, pause, attaque, valider, calculer, rendre,
+        requete, lireArmee, lireProfil, lireRessources, envoyerChasse
+    };
+})();
+
+// Thème d'origine d'Outiiil pour le lanceur et le simulateur de chasses (couleurs et bordures seulement,
+// la disposition ordinateur / téléphone reste celle des modules).
+function fzThemeOutiiil(r) {
+    const uni = c => `linear-gradient(${c}, ${c})`;
+    return `
+        ${r} { --fz-fond: #d7c384; --fz-titre: #c9ad63; --fz-carte: #c9ad63; --fz-neutre: #c9ad63;
+            --fz-bordure: #bd8d46; --fz-bordure-carte: #bd8d46; --fz-texte: #000; --fz-texte-secondaire: #3d3418;
+            --fz-saisie: #fff; --fz-saisie-claire: #fff; --fz-succes: #dff0d8; --fz-echec: #f2dede;
+            --fz-gradient-fond: ${uni('#d7c384')}; --fz-gradient-titre: ${uni('#c9ad63')}; --fz-gradient-carte: ${uni('#c9ad63')};
+            --fz-gradient-bouton: ${uni('#e8e8e8')}; --fz-gradient-survol: ${uni('#f7f7f7')};
+            --fz-gradient-succes: ${uni('#dff0d8')}; --fz-gradient-echec: ${uni('#f2dede')}; --fz-gradient-neutre: ${uni('#c9ad63')};
+            --fz-ombre-relief: none; --fz-ombre-texte: none; --fz-ombre-creuse: inset 0 1px 2px #0003;
+            --fz-ombre-panneau: 0 0 10px 3px #000; --fz-rayon-panneau: 5px; --fz-rayon-carte: 4px; --fz-rayon-bouton: 3px;
+            border: 3px solid #bd8d46; font-family: inherit; }
+        ${r} .fz-titre { background: none; border: 0; box-shadow: none; color: #787423; text-transform: none; font-size: var(--fz-taille-18); font-weight: 700; }
+        ${r} table tr:nth-child(even) td { background: #c9ad63; }
+        ${r} table th { background: none; color: #000; font-weight: 700; }
+        ${r} table th, ${r} table td { border-bottom: 0; }
+        ${r} .fz-bouton-primaire { background: #dff0d8; color: #3c763d; border-color: #d6e9c6; text-shadow: none; }
+        ${r} .fz-bouton:hover:not(:disabled) { box-shadow: inset 0 0 10px #aba; }
+        ${r} select[data-diff] { font-weight: 700; color: green; }
+        ${r} select[data-diff="noir"] { color: #000; }
+        ${r} select[data-diff="rouge"] { color: #c00; }
+        ${r} select[data-diff="orange"] { color: #b45f00; }`;
+}
+// Couleur de la difficulté, comme dans Outiiil.
+function fzCouleurDifficulte(select) {
+    const colorer = () => {
+        const v = parseFloat(select.value);
+        select.dataset.diff = v <= 4 ? 'noir' : v <= 6 ? 'rouge' : v <= 7.5 ? 'orange' : 'vert';
+    };
+    select.addEventListener('change', colorer);
+    colorer();
+}
+
+// Verrou de sécurité : mettre false pour autoriser l’envoi des chasses.
+const VERROU_ENVOI_CHASSES = true;
+
+lancer('LANCEUR-CHASSES', function () {
+    'use strict';
+    if (location.hostname !== 's1.fourmizzz.fr') return;
+    const { RATIO_CHASSE, REPLIQUE_CHASSE, format, doc, lire, pause, attaque, valider, calculer, rendre,
+        requete, lireArmee, lireProfil, lireRessources, envoyerChasse } = FZ_CHASSE;
+
+    const CSS = `
+        #lc_boite { box-sizing: border-box; max-width: 720px; margin: 12px auto; padding: var(--fz-padding); text-align: left;
+            background: var(--fz-gradient-fond); color: var(--fz-texte); border: 2px solid var(--fz-bordure);
+            border-radius: var(--fz-rayon-panneau); box-shadow: var(--fz-ombre-panneau); font: var(--fz-taille-texte) var(--fz-police); }
+        #lc_boite * { box-sizing: border-box; }
+        #lc_boite .fz-titre { display: flex; margin: 0 auto 10px; width: fit-content; }
+        #lc_boite .lc-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--fz-espacement); margin-bottom: 8px; }
+        #lc_boite label { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; font-weight: 600; }
+        #lc_boite label.lc-case { flex-direction: row; justify-content: flex-start; align-items: center; margin-bottom: 8px; }
+        #lc_boite input:not([type=checkbox]), #lc_boite select { width: 100%; min-height: 34px; background: var(--fz-saisie); color: var(--fz-texte);
+            border: 1px solid var(--fz-bordure); border-radius: var(--fz-rayon-bouton); padding: 6px 9px; font: inherit; box-shadow: var(--fz-ombre-creuse); }
+        #lc_table { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        #lc_table table { width: 100%; border-collapse: collapse; font-size: var(--fz-taille-12); }
+        #lc_table th, #lc_table td { border-bottom: 1px solid var(--fz-bordure); padding: 5px; text-align: right; white-space: nowrap; }
+        #lc_table tr.lc-ok td { background: var(--fz-succes); color: #16220b; }
+        #lc_etat { margin-top: 8px; white-space: pre-wrap; font-weight: 600; }
+        @media (max-width: 650px) {
+            #lc_boite { margin: 8px 4px; padding: 8px; }
+            #lc_boite input:not([type=checkbox]), #lc_boite select { font-size: 16px; min-height: 38px; }
+            #lc_boite .fz-actions .fz-bouton { flex: 1 1 100%; }
+        }` + fzThemeOutiiil('#lc_boite') + `
+        #lc_boite .lc-form { width: 100%; border-collapse: collapse; }
+        #lc_boite .lc-form td { padding: 4px; }
+        #lc_boite .lc-form label.lc-case { margin: 0; }
+        #lc_boite .fz-cartes { display: block; width: fit-content; margin: 10px auto; }
+        #lc_boite .fz-carte { display: flex; justify-content: space-between; gap: 16px; background: none; border: 0; box-shadow: none; padding: 2px 6px; }
+        #lc_boite .fz-carte:nth-child(even) { background: #c9ad63; }
+        #lc_boite tr.lc-ok td { background: #dff0d8; color: #3c763d; }`;
+
+    async function initialiser() {
+        if (!/^\/ressources?\.php\/?$/i.test(location.pathname) || window.top !== window.self || document.getElementById('lc_boite')) return;
+        const cible = document.querySelector('#boite_tdc');
+        if (!cible) return;
+        fzInjecterThemeFenetres();
+        const style = document.createElement('style');
+        style.textContent = CSS;
+        document.head.appendChild(style);
+        const boite = document.createElement('div');
+        boite.id = 'lc_boite';
+        cible.after(boite);
+        boite.textContent = 'Lanceur de chasses : chargement…';
+        const ressources = lireRessources(document);
+        const stock = lireArmee(doc(await requete('/Armee.php')));
+        const profil = lireProfil(doc(await requete('/laboratoire.php')));
+        const reste = profil[5] + 1 - ressources.enCours;
+        if (reste < 1) throw new Error('Toutes les chasses disponibles sont déjà parties.');
+        if (!attaque(stock, profil)) throw new Error('Aucune unité disponible.');
+        boite.innerHTML = `<strong class="fz-titre">Lanceur de Chasses</strong>
+            <table class="lc-form">
+              <tr><td>Terrain à l’arrivée</td><td><input id="lc_tdc" inputmode="numeric" value="${ressources.terrain}"></td><td></td></tr>
+              <tr><td>Nombre de chasses (max ${reste})</td><td><input id="lc_nb" inputmode="numeric" value=""></td><td><label class="lc-case"><input type="checkbox" data-auto="lc_nb" checked> Auto</label></td></tr>
+              <tr><td>Terrain par chasse</td><td><input id="lc_hf" inputmode="numeric" value=""></td><td><label class="lc-case"><input type="checkbox" data-auto="lc_hf" checked> Auto</label></td></tr>
+              <tr><td>Difficulté</td><td><select id="lc_diff">${RATIO_CHASSE.map((r, i) => `<option value="${r}"${r === 9 ? ' selected' : ''}>${r} (réplique 10 % : ${REPLIQUE_CHASSE[i] >= 0.2 ? Math.round(100 * REPLIQUE_CHASSE[i]) + ' %' : '&lt; 20 %'})</option>`).join('')}</select></td><td></td></tr>
+              <tr><td>Garder des JSN</td><td><input id="lc_jsn" inputmode="numeric" value="0"></td><td>max : ${format(stock[0])}</td></tr>
+              <tr><td>Marge sécurité JSN (%)</td><td><input id="lc_sec" inputmode="numeric" value="15"></td><td></td></tr>
+              <tr><td>Intervalle entre les chasses (s)</td><td><input id="lc_int" inputmode="numeric" value="2"></td><td></td></tr>
+            </table>
+            <label class="lc-case"><input type="checkbox" id="lc_xp" checked> Répartir l’XP sur toutes les chasses</label>
+            <div id="lc_recap"></div><div id="lc_table"></div>
+            <div class="fz-actions" style="margin-top:8px">
+              <button type="button" id="lc_go" class="fz-bouton fz-bouton-primaire">Envoyer toutes les chasses</button>
+              <button type="button" id="lc_stop" class="fz-bouton" disabled>Arrêter</button>
+            </div>
+            <div id="lc_etat" role="status"></div>`;
+        const $ = id => boite.querySelector(`#${id}`);
+        const bouton = $('lc_go');
+        fzCouleurDifficulte($('lc_diff'));
+        boite.querySelectorAll('[data-auto]').forEach(c => {
+            const champ = $(c.dataset.auto);
+            champ.disabled = true;
+            c.addEventListener('change', () => { champ.disabled = c.checked; if (c.checked) champ.value = ''; preparer(); });
+        });
+        const boutonStop = $('lc_stop');
+        if (VERROU_ENVOI_CHASSES) bouton.textContent = '🔒 Envoi verrouillé';
+        let plan = null, envoyees = 0, occupe = false, bloque = false, stopDemande = false;
+        function preparer() {
+            if (occupe || bloque || envoyees) return;
+            plan = null;
+            bouton.disabled = true;
+            $('lc_table').textContent = '';
+            $('lc_etat').textContent = '';
+            try {
+                const tdc = lire($('lc_tdc').value, 'Terrain à l’arrivée');
+                const ratio = Number($('lc_diff').value);
+                const fixNb = lire($('lc_nb').value, 'Nombre de chasses', true);
+                const fixHf = lire($('lc_hf').value, 'Terrain par chasse', true);
+                if (($('lc_nb').value.trim() && !fixNb) || ($('lc_hf').value.trim() && !fixHf)) throw new Error('Laissez vide pour le mode automatique.');
+                const reserve = lire($('lc_jsn').value, 'JSN à garder');
+                const margePct = lire($('lc_sec').value, 'Marge sécurité JSN (%)');
+                const delaiSec = lire($('lc_int').value, 'Délai entre chaque chasse (secondes)');
+                if (margePct > 500) throw new Error('Marge sécurité JSN (%) excessive (max 500 %).');
+                if (delaiSec < 2) throw new Error('Délai minimal : 2 secondes.');
+                if (reserve > stock[0]) throw new Error('Réserve JSN supérieure au stock.');
+                const disponible = stock.slice();
+                disponible[0] -= reserve;
+                const p = calculer(disponible, tdc, ratio, fixNb, fixHf, reste, profil, $('lc_xp').checked, margePct);
+                const vue = rendre(p, disponible, ratio, profil, margePct, ressources.terrain, delaiSec);
+                $('lc_recap').innerHTML = vue.recap;
+                $('lc_table').innerHTML = vue.table;
+                plan = { ...p, disponible, ratio, delaiSec, reserve, margePct };
+                bouton.disabled = VERROU_ENVOI_CHASSES;
+            } catch (e) {
+                $('lc_recap').innerHTML = '<p class="fz-alerte"></p>';
+                $('lc_recap').firstChild.textContent = e.message;
+                console.warn('[Lanceur de chasses] Calcul', e);
+            }
+        }
+        boutonStop.addEventListener('click', () => {
+            stopDemande = true;
+            boutonStop.disabled = true;
+            $('lc_etat').textContent = 'Arrêt demandé… le script s’arrêtera avant la prochaine chasse.';
+        });
+        bouton.addEventListener('click', async () => {
+            if (VERROU_ENVOI_CHASSES || occupe || bloque) return;
+            preparer();
+            if (!plan) return;
+            if (!confirm(`Envoyer automatiquement ${plan.nb} chasse(s) de ${format(plan.hf)} cm² avec un délai de ${plan.delaiSec} s entre chaque chasse ?`)) return;
+            occupe = true;
+            stopDemande = false;
+            bouton.disabled = true;
+            boutonStop.disabled = false;
+            boite.querySelectorAll('input,select').forEach(e => { e.disabled = true; });
+            const arrete = () => { $('lc_etat').textContent = `Arrêté après ${envoyees}/${plan.nb} chasse(s). Rechargez la page après vérification.`; };
+            try {
+                if (!valider(plan.lignes, plan.disponible, plan.ds, plan.ratio, profil, plan.margePct)) throw new Error('Plan invalide.');
+                while (envoyees < plan.nb) {
+                    if (stopDemande) { arrete(); break; }
+                    if (envoyees > 0) {
+                        for (let s = plan.delaiSec; s > 0 && !stopDemande; s--) {
+                            $('lc_etat').textContent = `Pause avant chasse ${envoyees + 1}/${plan.nb} : ${s} s…`;
+                            await pause(1000);
+                        }
+                        if (stopDemande) { arrete(); break; }
+                    }
+                    $('lc_etat').textContent = `Vérification de l’armée (${envoyees + 1}/${plan.nb})…`;
+                    const frais = lireArmee(doc(await requete('/Armee.php')));
+                    const besoin = plan.lignes.slice(envoyees).reduce((a, l) => a.map((n, u) => n + l[u]), Array(14).fill(0));
+                    besoin[0] += plan.reserve;
+                    if (frais.some((n, u) => n < besoin[u])) throw new Error('Effectifs insuffisants pour le plan restant.');
+                    $('lc_etat').textContent = `Envoi de la chasse ${envoyees + 1}/${plan.nb}…`;
+                    await envoyerChasse(plan.lignes[envoyees], plan.hf);
+                    boite.querySelector(`tr[data-ligne="${envoyees}"]`)?.classList.add('lc-ok');
+                    envoyees++;
+                    $('lc_etat').textContent = `${envoyees}/${plan.nb} chasse(s) confirmée(s) par le jeu.`;
+                }
+                bloque = true;
+                bouton.textContent = envoyees === plan.nb ? 'Toutes les chasses sont confirmées' : 'Envoi arrêté';
+            } catch (e) {
+                bloque = true;
+                $('lc_etat').textContent = `${e.message}\n${envoyees}/${plan.nb} chasse(s) confirmée(s). Rechargez la page après vérification.`;
+                bouton.textContent = 'Envoi arrêté';
+                console.error('[Lanceur de chasses] Envoi', e);
+            } finally {
+                occupe = false;
+                boutonStop.disabled = true;
+                bouton.disabled = bloque;
+            }
+        });
+        try {
+            const xpSaved = localStorage.getItem('lc_xp');
+            $('lc_xp').checked = xpSaved === null ? true : xpSaved === '1';
+            $('lc_xp').addEventListener('change', e => {
+                try { localStorage.setItem('lc_xp', e.target.checked ? '1' : '0'); } catch (_) {}
+            });
+            for (const id of ['lc_sec', 'lc_int']) {
+                const v = localStorage.getItem(id);
+                if (v !== null && /^\d+$/.test(v)) $(id).value = v;
+                $(id).addEventListener('change', e => {
+                    try { localStorage.setItem(id, e.target.value.trim()); } catch (_) {}
+                });
+            }
+        } catch (_) {}
+        boite.querySelectorAll('input:not([data-auto]),select').forEach(e => e.addEventListener('change', preparer));
+        preparer();
+    }
+    initialiser().catch(e => {
+        console.error('[Lanceur de chasses]', e);
+        const boite = document.getElementById('lc_boite');
+        if (boite) boite.textContent = `Lanceur de chasses : ${e.message}`;
+    });
+});
+
+/* ════════════════════════════════════════════════════════════════════════════
+   MODULE SIMULATEUR — Menu Alliance : onglets Combat et Chasse (aucun envoi)
+   Combat : moteur adapté d’Outiiil (GPL-3.0). La réplique à 10 % compare
+   l’attaque totale à la SOMME des vies du défenseur.
+   ════════════════════════════════════════════════════════════════════════════ */
+const FZ_COMBAT = (function () {
+    'use strict';
+    const VIE = [8, 10, 13, 16, 20, 30, 40, 10, 12, 27, 35, 50, 50, 55];
+    const ATT = [3, 5, 7, 10, 15, 1, 1, 30, 35, 24, 55, 80, 50, 55];
+    const DEF = [2, 4, 6, 9, 14, 25, 35, 15, 18, 23, 1, 1, 50, 55];
+    const PONTE = [300, 450, 570, 740, 1000, 1410, 1410, 1440, 1520, 1450, 1860, 1860, 2740, 2740];
+    const somme = t => t.reduce((a, b) => a + b, 0);
+    const stat = (armee, table) => somme(armee.map((n, i) => n * table[i]));
+
+    // lieu : 0 terrain, 1 dôme, 2 loge
+    function vies(armee, bouclier, lieu, niveau) {
+        return armee.map((n, i) => {
+            const base = n * VIE[i];
+            let v = base + Math.round(base * bouclier / 10);
+            if (lieu === 1) v += Math.round(base * ((niveau + 2) / 20));
+            if (lieu === 2) v += Math.round(base * (((niveau + 2) * 3) / 20));
+            return v;
+        });
+    }
+    function frapper(armee, vie, degats) {
+        const reste = armee.slice();
+        for (let i = 0; i < 14; i++) {
+            if (!reste[i]) continue;
+            if (vie[i] >= degats) {
+                reste[i] = reste[i] * (vie[i] - degats) / vie[i];
+                vie[i] -= degats;
+                break;
+            }
+            reste[i] = 0;
+            degats -= vie[i];
+            vie[i] = 0;
+        }
+        return reste;
+    }
+    function simuler(att, def, o) {
+        const vieAtt = vies(att, o.bouclierAtt, 0, 0), vieDef = vies(def, o.bouclierDef, o.lieu, o.niveauLieu);
+        const fdf = stat(att, ATT) + Math.round(stat(att, ATT) * o.armesAtt / 10);
+        const replique = fdf > somme(vieDef) ? 0.1 : 1;
+        let a = att.slice(), d = def.slice();
+        const tours = [];
+        while (somme(vieAtt) > 0 && somme(vieDef) > 0 && tours.length < 500) {
+            // mêmes arrondis qu’Outiiil
+            const baseAtt = o.armesAtt ? stat(a, ATT) : Math.ceil(stat(a, ATT));
+            const baseDef = o.armesDef ? stat(d, DEF) * replique : Math.ceil(stat(d, DEF) * replique);
+            const coupAtt = baseAtt + baseAtt * o.armesAtt / 10;
+            const coupDef = baseDef + baseDef * o.armesDef / 10;
+            const d2 = frapper(d, vieDef, coupAtt);
+            const a2 = frapper(a, vieAtt, coupDef);
+            tours.push({ att: coupAtt, def: coupDef, perteDef: somme(d) - somme(d2), perteAtt: somme(a) - somme(a2) });
+            a = a2;
+            d = d2;
+        }
+        return { att: a.map(Math.ceil), def: d.map(Math.ceil), tours, replique, victoire: somme(d) === 0 };
+    }
+    function totaux(armee, bouclier, armes, lieu, niveau, defense) {
+        const base = stat(armee, defense ? DEF : ATT);
+        return { vie: somme(vies(armee, bouclier, lieu, niveau)), degats: base + Math.round(base * armes / 10) };
+    }
+    return { simuler, totaux, ponte: armee => stat(armee, PONTE) };
+})();
+
+lancer('SIMULATEUR', function () {
+    'use strict';
+    if (window.top !== window.self) return;
+    const C = FZ_CHASSE;
+    const noms = C.NOM_UNITE.slice(1), courts = C.NOM_RAC_UNITE.slice(1);
+    const ICONE = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M8 18h.01M12 18h.01"/></svg>');
+    const CSS = `
+        #fz-simu-onglets { display: flex; gap: var(--fz-espacement); padding: 0 var(--fz-padding) var(--fz-padding); flex-shrink: 0; }
+        #fz-simu-onglets button { flex: 1 1 0; }
+        #fz-simu .fz-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--fz-espacement); margin-bottom: 8px; }
+        #fz-simu label { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; font-weight: 600; min-width: 0; }
+        #fz-simu label.fz-case { flex-direction: row; justify-content: flex-start; align-items: center; margin-bottom: 8px; }
+        #fz-simu input:not([type=checkbox]), #fz-simu select, #fz-simu textarea { width: 100%; }
+        #fz-simu .fz-armees td { padding: 3px 4px; }
+        #fz-simu .fz-armees td:first-child { white-space: normal; }
+        #fz-simu .fz-armees input { text-align: right; }
+        #fz-simu .fz-court { display: none; }
+        @media (max-width: 650px) {
+            #fz-simu input:not([type=checkbox]), #fz-simu select, #fz-simu textarea { font-size: 16px; }
+            #fz-simu .fz-long { display: none; }
+            #fz-simu .fz-court { display: inline; }
+            #fz-simu .fz-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        #fz-simu .o-simu { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+        #fz-simu .o-simu table { width: 100%; border-collapse: collapse; text-align: center; }
+        #fz-simu .o-simu td, #fz-simu .o-simu th { padding: 3px; }
+        #fz-simu .o-simu input[type=text] { text-align: right; min-width: 0; }
+        #fz-simu .o-lien { background: none; border: 0; padding: 2px; font: inherit; font-weight: 700; color: inherit; cursor: pointer; }
+        #fz-simu .o-centre { justify-content: center; margin-top: 10px; }
+        #fz-avant-apres { text-align: center; font-style: italic; cursor: pointer; }
+        #fz-simu .o-voile { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 10px; background: #0008; z-index: 5; }
+        #fz-simu .o-voile > div { width: 100%; max-width: 560px; max-height: 100%; overflow: auto; padding: 14px; background: #d7c384; border: 3px solid #bd8d46; border-radius: 5px; text-align: center; }
+        @media (max-width: 650px) { #fz-simu .o-simu { grid-template-columns: minmax(0, 1fr); } }`;
+    const nom = i => `<span class="fz-long">${noms[i]}</span><span class="fz-court">${courts[i]}</span>`;
+    const champ = (id, titre, valeur = 0) => `<label>${titre}<input type="text" inputmode="numeric" id="${id}" value="${valeur}"></label>`;
+    let fond, panneau, profil = null, monArmee = null, mesBatiments = null;
+    const $ = id => panneau.querySelector(`#${id}`);
+    const nombre = (id, titre) => C.lire($(id).value, titre, true);
+
+    async function chargerArmee() {
+        if (!monArmee) monArmee = C.lireArmee(C.doc(await C.requete('/Armee.php')));
+        return monArmee;
+    }
+    async function chargerProfil() {
+        if (!profil) profil = C.lireProfil(C.doc(await C.requete('/laboratoire.php')));
+        return profil;
+    }
+    async function chargerBatiments() {
+        if (!mesBatiments) {
+            const lignes = C.doc(await C.requete('/construction.php')).querySelectorAll('.ligneAmelioration');
+            const niveau = i => C.lireJeu(lignes[i]?.querySelector('.niveau_amelioration')?.textContent ?? '', 'Construction');
+            mesBatiments = { dome: niveau(9), loge: niveau(10) };
+        }
+        return mesBatiments;
+    }
+    function dire(id, message) {
+        const zone = $(id);
+        zone.innerHTML = '<p class="fz-alerte"></p>';
+        zone.firstChild.textContent = message;
+    }
+
+    /* ---------- Onglet Combat ---------- */
+    function lireCamp(camp) {
+        return noms.map((n, i) => C.lire($(`fz-${camp}-${i}`).value, n, true));
+    }
+    function ecrireCamp(camp, armee) {
+        armee.forEach((n, i) => { $(`fz-${camp}-${i}`).value = n || ''; });
+    }
+    function analyserTexte(texte) {
+        const armee = Array(14).fill(0);
+        let trouves = 0;
+        for (const m of String(texte).replace(/[\u00a0\u202f]/g, ' ').matchAll(/(\d[\d ]*)\s*([^\d,.;:\n\t]+)/g)) {
+            const u = C.indexUnite(m[2].trim());
+            if (u < 0) continue;
+            armee[u] += C.lire(m[1], C.NOM_UNITE[u + 1]);
+            trouves++;
+        }
+        return trouves ? armee : null;
+    }
+    const lieuChoisi = () => Number(panneau.querySelector('[name="fz-lieu"]:checked').value);
+    function options() {
+        const lieu = lieuChoisi();
+        return {
+            bouclierAtt: nombre('fz-bouclier-att', 'Bouclier attaquant'), armesAtt: nombre('fz-armes-att', 'Armes attaquant'),
+            bouclierDef: nombre('fz-bouclier-def', 'Bouclier défenseur'), armesDef: nombre('fz-armes-def', 'Armes défenseur'),
+            lieu, niveauLieu: lieu ? nombre(lieu === 1 ? 'fz-dome' : 'fz-loge', 'Niveau du lieu') : 0
+        };
+    }
+    function statistiques() {
+        try {
+            const o = options();
+            const a = FZ_COMBAT.totaux(lireCamp('att'), o.bouclierAtt, o.armesAtt, 0, 0, false);
+            const d = FZ_COMBAT.totaux(lireCamp('def'), o.bouclierDef, o.armesDef, o.lieu, o.niveauLieu, true);
+            $('fz-vie-att').textContent = C.format(a.vie); $('fz-deg-att').textContent = C.format(a.degats);
+            $('fz-vie-def').textContent = C.format(d.vie); $('fz-deg-def').textContent = C.format(d.degats);
+        } catch (_) { /* saisie en cours */ }
+    }
+    const pluriel = i => noms[i].split(' ').map(m => m.startsWith('d’') ? m : `${m}s`).join(' ');
+    const texteArmee = a => a.map((n, i) => n ? `${C.format(n)} ${n > 1 ? pluriel(i) : noms[i]}` : '').filter(Boolean).join(', ') + '.';
+    function genererRC(att, def, r, o, position) {
+        const f = C.format, lieux = ['Terrain de Chasse', 'fourmilière', 'Loge Impériale'];
+        const coup = (v, armes) => { const base = v / (1 + armes / 10); return `<b>${f(Math.ceil(base))} (+${f(Math.ceil(v - base))})</b>`; };
+        const tours = r.tours.map(t => {
+            const attaque = `${coup(t.att, o.armesAtt)}`, defense = `${coup(t.def, o.armesDef)}`;
+            return position
+                ? `L'ennemie inflige ${attaque} dégâts à vos fourmis et en tue <b>${f(t.perteDef)}</b>.<br><br>Vous infligez ${defense} dégâts et tuez <b>${f(t.perteAtt)}</b> ennemies.<br>`
+                : `Vous infligez ${attaque} dégâts et tuez <b>${f(t.perteDef)}</b> ennemies.<br>L'ennemie inflige ${defense} dégâts à vos fourmis et en tue <b>${f(t.perteAtt)}</b>.<br><br>`;
+        }).join('');
+        const long = r.tours.length > 1, attaquantVivant = r.att.some(Boolean);
+        let fin;
+        if (position) fin = attaquantVivant
+            ? (long ? 'Les troupes étaient de force égale, cependant il manqua aux nôtres ce petit plus qui fait gagner la bataille.' : 'Vous venez de subir une cuisante défaite.') + '<br>Vos troupes ont échoué, l’ennemi pénètre vos défenses.'
+            : (long ? 'Le combat était difficile, l’ennemi était résistant, mais votre stratégie l’a emporté.' : 'Vous n’avez fait qu’une bouchée des espions de l’ennemi ... Restez vigilant, le gros de ses troupes est sûrement déjà en route.') + '<br>Vous avez gagné cette bataille ! L’ennemie est repoussé.';
+        else fin = attaquantVivant
+            ? (long ? 'L’adversaire y a cru, mais vous sortez victorieux de ce combat acharné.' : 'Ecrasante victoire !<br>A peine le temps de se dégourdir les pattes qu’ils étaient tous morts ...') + '<br>Vous avez gagné cette bataille !'
+            : (long ? 'Vos troupes ont été courageuses et combattantes, mais pas assez. L’ennemi se souviendra toutefois de votre passage.' : 'Vous avez infiltré l’ennemi. Les informations sont bien rentrées ... mais pas vos soldates !') + '<br>Vos troupes ont échoué.';
+        const titre = position ? `Inconnu attaque votre ${lieux[o.lieu]} :` : `Vous attaquez ${o.lieu ? 'la' : 'le'} ${lieux[o.lieu]} de Inconnu :`;
+        return `<b>${titre}</b><br><br>Troupes en attaque : ${texteArmee(att)}<br>Troupes en défense : ${texteArmee(def)}<br><br>${tours}${fin}`;
+    }
+    let dernier = null;
+    function combattre() {
+        try {
+            const att = lireCamp('att'), def = lireCamp('def'), o = options();
+            if (!att.some(Boolean) || !def.some(Boolean)) throw new Error('Le combat ne peut pas être simulé : aucune unité.');
+            const r = FZ_COMBAT.simuler(att, def, o);
+            dernier = { att, def, r, apres: true };
+            ecrireCamp('att', r.att); ecrireCamp('def', r.def);
+            statistiques();
+            $('fz-avant-apres').hidden = false;
+            $('fz-resultat-combat').textContent = '';
+            $('fz-rapport-texte').innerHTML = genererRC(att, def, r, o, Number(panneau.querySelector('[name="fz-position"]:checked').value));
+            $('fz-rapport').hidden = false;
+        } catch (e) { dire('fz-resultat-combat', e.message); }
+    }
+
+    /* ---------- Onglet Chasse ---------- */
+    async function chasser() {
+        try {
+            const p5 = nombre('fz-vc', 'Vitesse de chasse');
+            const levels = [];
+            levels[1] = nombre('fz-ch-bouclier', 'Bouclier');
+            levels[2] = nombre('fz-ch-armes', 'Armes');
+            levels[5] = p5;
+            const armee = lireCamp('ch');
+            const tdc = nombre('fz-ch-tdc', 'Terrain de chasse');
+            const ratio = Number($('fz-ch-diff').value);
+            const marge = nombre('fz-ch-marge', 'Marge JSN');
+            const plan = C.calculer(armee, tdc, ratio, nombre('fz-ch-nb', 'Nombre de chasses'), nombre('fz-ch-hf', 'Terrain par chasse'), p5 + 1, levels, $('fz-ch-xp').checked, marge);
+            const vue = C.rendre(plan, armee, ratio, levels, marge, tdc, 2);
+            $('fz-resultat-chasse').innerHTML = vue.recap + `<div class="fz-table-scroll">${vue.table}</div>`;
+        } catch (e) { dire('fz-resultat-chasse', e.message); }
+    }
+
+    const entree = (id, v = 0) => `<input type="text" inputmode="numeric" id="${id}" value="${v}">`;
+    function construire() {
+        fzInjecterThemeFenetres();
+        const style = document.createElement('style');
+        style.textContent = CSS + fzThemeOutiiil('#fz-simu');
+        document.head.appendChild(style);
+        fond = document.createElement('div');
+        fond.className = 'fz-fond';
+        panneau = document.createElement('section');
+        panneau.id = 'fz-simu';
+        panneau.className = 'fz-panneau';
+        const tableArmees = (camps, titres) => `<table class="fz-armees"><tr><th>Unité</th>${titres.map(t => `<th>${t}</th>`).join('')}</tr>${noms.map((n, i) => `<tr><td>${nom(i)}</td>${camps.map(c => `<td><input type="text" inputmode="numeric" id="fz-${c}-${i}" aria-label="${n}"></td>`).join('')}</tr>`).join('')}</table>`;
+        panneau.innerHTML = `
+            <div class="fz-entete"><strong class="fz-titre">Outils d’Attaque</strong><button type="button" class="fz-bouton fz-fermer" id="fz-simu-fermer">Fermer</button></div>
+            <div id="fz-simu-onglets"><button type="button" class="fz-bouton actif" data-onglet="combat">Combat</button><button type="button" class="fz-bouton" data-onglet="chasse">Chasse</button></div>
+            <div class="fz-corps" data-page="combat">
+              <div class="o-simu"><div>
+                <div id="fz-avant-apres" hidden>Avant combat / Après combat</div>
+                <table class="o-armee"><tr>
+                  <th><button type="button" class="o-lien" data-moi="att">▶ Attaquant ◀</button> <button type="button" class="o-lien" data-ouvrir="att" title="Importer une armée">📋</button></th>
+                  <th><button type="button" class="o-lien" id="fz-inverser" title="Échanger">⇄</button></th>
+                  <th><button type="button" class="o-lien" data-ouvrir="def" title="Importer une armée">📋</button> <button type="button" class="o-lien" data-moi="def">▶ Défenseur ◀</button></th></tr>
+                  ${noms.map((n, i) => `<tr><td>${entree(`fz-att-${i}`, '')}</td><td>${nom(i)}</td><td>${entree(`fz-def-${i}`, '')}</td></tr>`).join('')}
+                  <tr><td id="fz-vie-att">0</td><td>❤️ Vie ❤️</td><td id="fz-vie-def">0</td></tr>
+                  <tr><td id="fz-deg-att">0</td><td>⚔️ Dégât 🛡️</td><td id="fz-deg-def">0</td></tr></table>
+              </div><div>
+                <table class="o-niveaux"><tr><th>Attaquant</th><th></th><th>Défenseur</th></tr>
+                  <tr><td>${entree('fz-bouclier-att')}</td><td>Bouclier</td><td>${entree('fz-bouclier-def')}</td></tr>
+                  <tr><td>${entree('fz-armes-att')}</td><td>Armes</td><td>${entree('fz-armes-def')}</td></tr>
+                  <tr><th colspan="3">Lieu</th></tr>
+                  <tr><td><input type="radio" name="fz-lieu" value="0" checked></td><td>Terrain</td><td></td></tr>
+                  <tr><td><input type="radio" name="fz-lieu" value="1"></td><td>Dôme</td><td>${entree('fz-dome')}</td></tr>
+                  <tr><td><input type="radio" name="fz-lieu" value="2"></td><td>Loge</td><td>${entree('fz-loge')}</td></tr>
+                  <tr><th colspan="3">Position</th></tr>
+                  <tr><td><label class="fz-case"><input type="radio" name="fz-position" value="0" checked> Attaquant</label></td><td></td><td><label class="fz-case"><input type="radio" name="fz-position" value="1"> Défenseur</label></td></tr>
+                </table>
+                <div class="fz-actions o-centre"><button type="button" class="fz-bouton" id="fz-combattre">Simuler</button><button type="button" class="fz-bouton" id="fz-vider">Vider</button></div>
+              </div></div>
+              <div id="fz-resultat-combat" role="status"></div>
+            </div>
+            <div id="fz-import" class="o-voile" hidden><div>Importer une Armée
+              <textarea class="fz-saisie" id="fz-texte" placeholder="1 000 Jeunes Soldates Naines, 50 Tanks"></textarea>
+              <div class="fz-actions o-centre"><button type="button" class="fz-bouton" data-fermer>Annuler</button><button type="button" class="fz-bouton" id="fz-importer">Valider</button></div></div></div>
+            <div id="fz-rapport" class="o-voile" hidden><div><div id="fz-rapport-texte"></div>
+              <div class="fz-actions o-centre"><button type="button" class="fz-bouton" data-fermer>Fermer</button></div></div></div>
+            <div class="fz-corps" data-page="chasse" hidden>
+              <div class="fz-actions"><button type="button" class="fz-bouton" id="fz-ch-moi">Mon armée et mes niveaux</button></div>
+              ${tableArmees(['ch'], ['Nombre'])}
+              <div class="fz-grille">${champ('fz-ch-tdc', 'Terrain de chasse (cm²)', '')}
+                <label>Difficulté<select id="fz-ch-diff">${C.RATIO_CHASSE.map(r => `<option${r === 9 ? ' selected' : ''}>${r}</option>`).join('')}</select></label>
+                ${champ('fz-ch-nb', 'Nombre (0 = auto)')}${champ('fz-ch-hf', 'Terrain par chasse (0 = auto)')}${champ('fz-ch-bouclier', 'Bouclier')}${champ('fz-ch-armes', 'Armes')}${champ('fz-vc', 'Vitesse de chasse')}${champ('fz-ch-marge', 'Marge JSN (%)', 15)}</div>
+              <label class="fz-case"><input type="checkbox" id="fz-ch-xp" checked> Répartir l’XP sur toutes les chasses</label>
+              <div class="fz-actions"><button type="button" class="fz-bouton fz-bouton-primaire" id="fz-chasser">Simuler la chasse</button></div>
+              <div id="fz-resultat-chasse" role="status"></div>
+              <p class="fz-note">Simulation seulement : aucune chasse n’est envoyée.</p>
+            </div>`;
+        document.body.append(fond, panneau);
+        fzCouleurDifficulte($('fz-ch-diff'));
+
+        panneau.querySelector('#fz-simu-fermer').onclick = () => afficher(false);
+        fond.onclick = () => afficher(false);
+        for (const b of panneau.querySelectorAll('[data-onglet]')) {
+            b.onclick = () => {
+                panneau.querySelectorAll('[data-onglet]').forEach(x => x.classList.toggle('actif', x === b));
+                panneau.querySelectorAll('[data-page]').forEach(p => { p.hidden = p.dataset.page !== b.dataset.onglet; });
+            };
+        }
+        for (const b of panneau.querySelectorAll('[data-moi]')) {
+            b.onclick = async () => {
+                const camp = b.dataset.moi;
+                try {
+                    const [armee, niveaux] = await Promise.all([chargerArmee(), chargerProfil()]);
+                    ecrireCamp(camp, armee);
+                    $(`fz-bouclier-${camp}`).value = niveaux[1];
+                    $(`fz-armes-${camp}`).value = niveaux[2];
+                    if (camp === 'def') {
+                        const bat = await chargerBatiments();
+                        $('fz-dome').value = bat.dome;
+                        $('fz-loge').value = bat.loge;
+                    }
+                    statistiques();
+                } catch (e) { dire('fz-resultat-combat', e.message); }
+            };
+        }
+        for (const b of panneau.querySelectorAll('[data-ouvrir]')) {
+            b.onclick = () => { $('fz-import').dataset.camp = b.dataset.ouvrir; $('fz-texte').value = ''; $('fz-import').hidden = false; };
+        }
+        panneau.querySelectorAll('[data-fermer]').forEach(b => { b.onclick = () => { b.closest('.o-voile').hidden = true; }; });
+        $('fz-importer').onclick = () => {
+            try {
+                const armee = analyserTexte($('fz-texte').value);
+                if (!armee) throw new Error('Aucune unité reconnue dans le texte.');
+                ecrireCamp($('fz-import').dataset.camp, armee);
+                $('fz-resultat-combat').textContent = '';
+                statistiques();
+            } catch (e) { dire('fz-resultat-combat', e.message); }
+            $('fz-import').hidden = true;
+        };
+        $('fz-inverser').onclick = () => {
+            for (const id of [...noms.map((_, i) => i), 'bouclier', 'armes']) {
+                const a = typeof id === 'number' ? $(`fz-att-${id}`) : $(`fz-${id}-att`);
+                const d = typeof id === 'number' ? $(`fz-def-${id}`) : $(`fz-${id}-def`);
+                [a.value, d.value] = [d.value, a.value];
+            }
+            const p = panneau.querySelector('[name="fz-position"]:not(:checked)');
+            p.checked = true;
+            statistiques();
+        };
+        $('fz-vider').onclick = () => {
+            panneau.querySelectorAll('[data-page="combat"] input[type=text]').forEach(e => { e.value = /^fz-(att|def)-/.test(e.id) ? '' : 0; });
+            $('fz-resultat-combat').textContent = '';
+            $('fz-avant-apres').hidden = true;
+            statistiques();
+        };
+        $('fz-avant-apres').onclick = () => {
+            if (!dernier) return;
+            dernier.apres = !dernier.apres;
+            ecrireCamp('att', dernier.apres ? dernier.r.att : dernier.att);
+            ecrireCamp('def', dernier.apres ? dernier.r.def : dernier.def);
+            statistiques();
+        };
+        panneau.querySelector('[data-page="combat"]').addEventListener('input', statistiques);
+        panneau.querySelector('[data-page="combat"]').addEventListener('change', statistiques);
+        $('fz-combattre').onclick = combattre;
+        $('fz-chasser').onclick = chasser;
+        $('fz-ch-moi').onclick = async () => {
+            try {
+                const [armee, niveaux] = await Promise.all([chargerArmee(), chargerProfil()]);
+                ecrireCamp('ch', armee);
+                $('fz-ch-bouclier').value = niveaux[1];
+                $('fz-ch-armes').value = niveaux[2];
+                $('fz-vc').value = niveaux[5];
+                const page = document.querySelector('#quantite_tdc') ? document : C.doc(await C.requete('/Ressources.php'));
+                const tdc = page.querySelector('#quantite_tdc');
+                if (tdc) $('fz-ch-tdc').value = C.lireJeu(tdc.textContent, 'Terrain actuel');
+            } catch (e) { dire('fz-resultat-chasse', e.message); }
+        };
+    }
+    function afficher(visible) {
+        if (!panneau) construire();
+        fond.hidden = !visible;
+        panneau.hidden = !visible;
+    }
+
+    function ajouterBouton() {
+        const menu = document.getElementById('menuAlliance');
+        if (!menu || document.getElementById('fz_boutonSimulateur')) return;
+        const modele = menu.querySelector("a.boutonMembres, a[href='alliance.php?Membres']");
+        if (!modele) return;
+        const li = document.createElement('li');
+        const lien = document.createElement('a');
+        lien.id = 'fz_boutonSimulateur';
+        lien.className = 'boutonMembres';
+        lien.href = '#';
+        lien.dataset.fzEntree = '1';
+        const icone = document.createElement('span');
+        icone.style.cssText = `mask:url("${ICONE}") center/contain no-repeat;-webkit-mask:url("${ICONE}") center/contain no-repeat;min-width:18px;min-height:18px`;
+        icone.style.setProperty('background', '#fff', 'important');
+        lien.append(icone, 'Simulateur');
+        lien.addEventListener('click', e => { e.preventDefault(); afficher(true); });
+        li.appendChild(lien);
+        menu.appendChild(li);
+        fzCouleurSprite(modele, icone);
+    }
+    ajouterBouton();
+    new MutationObserver(ajouterBouton).observe(document.body, { childList: true, subtree: true });
+});
+
 /* ══════════════════════════════════════════════════════════════════════
    MODULE 11/11 · MENU — Icône « Outils » dans le bandeau
    ══════════════════════════════════════════════════════════════════════ */
@@ -13403,7 +14285,7 @@ lancer('MENU', function () {
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '1.38.6';
+  const VERSION = '1.44.0';
   const DATE_VERSION = '';
   const URL_SCRIPT = 'https://raw.githubusercontent.com/Chutjetedis/Darkfourmis/main/boite-outils.js';
   const URL_API_COMMITS = 'https://api.github.com/repos/Chutjetedis/Darkfourmis/commits/main';
@@ -13673,7 +14555,7 @@ lancer('MENU', function () {
       ['Analyse et extraction', ['ANALYSEUR-CHASSE', 'ANALYSE-RC', 'EXPORT-TDC', 'EXPORT-ARMEE']],
       ['Ressources et ponte', ['PREVISIONS', 'PONTE', 'TABLEAU-BORD']],
       ['Espionnage', ['TRACEUR', 'PROFILER']],
-      ['Combat', ['ARRIVEES', 'REPLACER-ARMEE', 'CHASSEURS', 'LANCEUR-CHASSES']],
+      ['Combat', ['ARRIVEES', 'REPLACER-ARMEE', 'CHASSEURS', 'LANCEUR-CHASSES', 'SIMULATEUR']],
       ['Alliance et affichage', ['CHAINE-TDC', 'CONVOIS', 'SUJETS-MEMBRES', 'BARRE-OUTILS', 'REPLIER-COLONIES', 'AJUSTER-TABLEAU-MEMBRES']],
       ['Développement', ['INSPECTEUR', 'SCANNER']]
     ];
@@ -13828,7 +14710,7 @@ lancer('MENU', function () {
     boite.append(cadre, retour); // bouton en bas, à portée du pouce
     document.body.appendChild(boite);
   }
-  const DOC_AIDE = "<!doctype html><html><head><meta charset=utf8><meta name=viewport content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>\n\n<title>Boîte à outils Fourmizzz</title>\n<meta name=\"claude:viewport-fit-sides\" content=\"cover\">\n\n\n<style>\n:root{\n  --bg:#efeee5; --surface:#fbfaf3; --fg:#25251c; --muted:#62614d; --line:#d6d4c0;\n  --accent:#4d5a26; --accent-ink:#ffffff; --chip:#e4e3d0;\n  --g-parch:#d5c18b; --g-parch-edge:#8e7a3c; --g-text:#1b1608; --g-olive:#4a4d3b; --g-olive-dk:#34362a;\n  --g-light:#ecead2; --g-red:#b5341c; --g-added:#e8830c; --g-brown:#7a3b00; --g-blue:#3b82f6;\n  --g-danger:#ff6a57; --g-warn:#ffb347; --g-pos:#1e5c12; --g-neg:#9c0f20;\n  --display:\"Space Grotesk\",\"Helvetica Neue\",Arial,sans-serif; --text:\"Inter\",system-ui,-apple-system,\"Segoe UI\",sans-serif; --mono:\"IBM Plex Mono\",ui-monospace,Menlo,Consolas,monospace;\n}\n@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"]){\n  --bg:#161711; --surface:#20211a; --fg:#ecebdc; --muted:#a9a892; --line:#383a2c; --accent:#b4c76a; --accent-ink:#1a1d0c; --chip:#2c2e22; color-scheme:dark}}\n:root[data-theme=\"dark\"]{\n  --bg:#161711; --surface:#20211a; --fg:#ecebdc; --muted:#a9a892; --line:#383a2c; --accent:#b4c76a; --accent-ink:#1a1d0c; --chip:#2c2e22; color-scheme:dark}\n*{box-sizing:border-box}\nbody{background:var(--bg);color:var(--fg);font:16px/1.6 var(--text);margin:0;\n  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}\n.wrap{max-width:960px;margin:0 auto}\nheader.top{padding-block:44px 28px;display:grid;gap:16px}\nh1{font:600 clamp(30px,7vw,48px)/1.08 var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}\n.intro{max-width:62ch;color:var(--muted);margin:0}\n.legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px;color:var(--muted)}\n.swatch{width:46px;height:18px;border:2px dashed var(--g-added);border-radius:4px;background:var(--surface)}\nnav.idx{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}\nnav.idx a{font:500 13px/1 var(--mono);text-decoration:none;color:var(--fg);background:var(--chip);padding:9px 12px;border-radius:6px;letter-spacing:.02em}\nnav.idx a:hover,nav.idx a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}\nsection.mod{border-top:1px solid var(--line);padding-block:40px;display:grid;gap:22px}\n.mod-top{display:grid;gap:10px}\n.mod-label{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font:500 13px/1 var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}\n.code{background:var(--accent);color:var(--accent-ink);padding:6px 9px;border-radius:5px;letter-spacing:.06em}\nh2{font:600 clamp(22px,4.6vw,30px)/1.15 var(--display);margin:0;text-wrap:balance}\n.lead{margin:0;max-width:64ch}\n.where{font-size:14px;color:var(--muted);margin:0}\n.where b{color:var(--fg);font-weight:600}\n.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:22px 20px;align-items:start}\n.shots.one{grid-template-columns:minmax(0,560px)}\nfigure{margin:0;display:grid;gap:9px;min-width:0}\nfigcaption{font-size:14px;color:var(--muted);max-width:52ch}\nfigcaption b{color:var(--fg);font-weight:600}\n.notes{margin:0;padding:0;list-style:none;display:grid;gap:8px;max-width:66ch}\n.notes li{padding-left:18px;position:relative;font-size:15px}\n.notes li::before{content:\"\";position:absolute;left:2px;top:.68em;width:7px;height:7px;border-radius:50%;background:var(--accent)}\ncode,.mono{font-family:var(--mono);font-size:.88em}\ncode{background:var(--chip);padding:2px 5px;border-radius:4px}\n.tablewrap{overflow-x:auto;max-width:100%}\ntable.ref{border-collapse:collapse;width:100%;font-size:14px;min-width:300px}\ntable.ref th,table.ref td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}\ntable.ref th{font:600 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}\n\n/* ---- maquettes : couleurs du jeu, identiques en clair et en sombre ---- */\n.game{background:var(--g-parch);color:var(--g-text);font:14px/1.45 Arial,Helvetica,sans-serif;padding:14px;border:1px solid var(--g-parch-edge);border-radius:8px;min-width:0}\n.game h3{font:700 italic 17px/1.2 Arial,sans-serif;color:var(--g-red);margin:0 0 6px}\n.game p{margin:0 0 8px}\n.added{outline:2px dashed var(--g-added);outline-offset:2px;border-radius:3px}\n.ex{font:500 11px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}\nsvg.ic{width:1.2em;height:1.2em;vertical-align:-.2em;flex:none}\n.hdr{background:var(--g-olive);color:var(--g-light);border-radius:8px;width:100%;max-width:290px;padding:0 0 12px;font:14px/1.3 Arial,sans-serif;box-shadow:0 2px 6px #0004;overflow:hidden}\n.hdr-t{background:var(--g-olive-dk);text-align:center;padding:7px 8px;font-size:17px;letter-spacing:.02em;margin-bottom:8px}\n.hdr-r{display:flex;align-items:center;gap:8px;padding:2px 14px}\n.hdr-r svg{width:26px;height:26px}\n.bar{height:6px;background:#2f3126;margin:2px 14px 4px;border-radius:2px}\n.bar i{display:block;height:100%;background:#c9473a;border-radius:2px}\n.bar.mat i{background:#b5651d}\n.hdr-b{margin:3px 14px 5px;font-size:12px;display:inline-block;padding:1px 3px;color:var(--g-light)}\n.hdr-b.danger{color:var(--g-danger);font-weight:700}\n.hdr-b.warning{color:var(--g-warn);font-weight:700}\n.amel{display:grid;gap:8px}\n.amel h4{margin:0 0 4px;font:700 15px/1.2 Arial,sans-serif}\n.amel .soon{color:var(--g-brown);font-weight:700;font-size:.9em;margin:6px 0 0;display:inline-block;padding:2px 3px}\n.cost{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}\n.cost span{display:inline-flex;align-items:center;gap:5px}\n.fields{background:#d9c78f;border:2px solid #b19a4b;padding:10px;display:grid;gap:8px;max-width:330px}\n.fields label{display:flex;align-items:center;gap:6px;font-size:13px}\n.fields .val{margin-left:auto;background:#fff;border-radius:6px;padding:3px 8px;min-width:104px;font-size:12px;text-align:left}\n.btn{display:inline-block;background:var(--g-blue);color:#fff;border-radius:999px;padding:4px 14px;font-size:13px;border:1px solid #fff9}\n.chatline{display:grid;gap:10px;font-size:14px}\n.tb{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-bottom:6px}\n.tb .sw{width:24px;height:22px;border-radius:3px;border:1px solid #0003;background:#cc0000}\n.tb .tbtn{min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;color:#30200d;font:700 14px Arial,sans-serif;padding:0 3px}\n.tb .tbtn svg{width:16px;height:16px}\n.tb .tbtn:nth-child(n){background:#0000000d}\n.tb label{font:12px Arial,sans-serif;color:#30200d;margin:0 4px;display:inline-flex;align-items:center;gap:3px}\n.ta{background:#fffbe9;border:1px solid var(--g-parch-edge);border-radius:4px;padding:8px;min-height:54px;font-size:14px}\n.out{font:12px/1.5 var(--mono);background:#0000001a;border-radius:4px;padding:7px 9px;word-break:break-all;color:var(--g-text)}\n.gold{display:inline-block;background:linear-gradient(180deg,#f5d99b,#c99b4e);color:#38240e;border:1px solid #88602c;border-radius:8px;padding:3px 10px;font:600 12px Arial,sans-serif}\n.msgrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}\n.panel{background:radial-gradient(ellipse at top,#ead4a0,transparent 80%),linear-gradient(145deg,#dfc28a,#bc9455);border:2px solid #88602c;border-radius:14px;padding:10px;color:#38240e;font:13px/1.4 Arial,sans-serif;min-width:0}\n.panel .pt{background:linear-gradient(180deg,#f4d58b,#d6a54b 48%,#b78330);border:1px solid #88602c;border-radius:30px;padding:6px 14px;text-align:center;font-weight:700;text-transform:uppercase;font-size:13px;margin-bottom:8px}\n.panel .bloc{background:#d3ac65;border-left:4px solid #69a849;border-radius:8px;padding:7px 9px;margin:6px 0}\n.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}\n.cards div{background:linear-gradient(150deg,#f3dba3,#d3ac65);border:1px solid #b89a5e;border-radius:8px;padding:6px 3px;text-align:center;display:grid;gap:2px;font-size:11px}\n.cards b{font-size:13px;overflow-wrap:anywhere}\n.panel table{width:100%;border-collapse:collapse;font-size:12px}\n.panel th,.panel td{border-bottom:1px solid #88602c;padding:4px 5px;text-align:right}\n.panel th:first-child,.panel td:first-child{text-align:left}\n.pos,.neg{display:inline-block;padding:1px 6px;border-radius:6px;background:#fff4d9;font-weight:700}\n.pos{color:var(--g-pos)}.neg{color:var(--g-neg)}\n.forumbar{display:flex;align-items:center;justify-content:flex-end;gap:5px;color:#30200d}\n.forumbar span{border:1px solid #30200d;padding:3px;display:inline-flex;min-width:26px;height:26px;align-items:center;justify-content:center;font-weight:700}\n.forumbar svg{width:18px;height:18px}\n.dlg{background:#f4f4f4;color:#111;border-radius:12px;padding:14px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 20px #0005;max-width:360px}\n.dlg .ok{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}\n.dlg .ok span{padding:4px 12px;border-radius:6px;background:#e1e1e1}\n.dlg .ok span.pri{background:var(--g-blue);color:#fff}\n.num{display:inline-block;background:#fff;color:#111;border-radius:6px;padding:2px 8px;min-width:64px;text-align:right;font-size:12px}\n.ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 8px;margin-bottom:10px;font-size:15px}\n.army{width:100%;border-collapse:collapse;font-size:13px;text-align:center}\n.army th{background:#c4ae6c;padding:5px 4px;font-weight:700}\n.army td{padding:4px}\n.army td:first-child{text-align:left;padding-left:8px;font-weight:700}\n.army tr.on td{background:#c9b574}\n.army td b{font-variant-numeric:tabular-nums}\n.stack{display:grid;gap:14px;min-width:0}\n.steps{display:grid;gap:14px;counter-reset:s;margin:0;padding:0;list-style:none;max-width:66ch}\n.steps li{counter-increment:s;padding-left:42px;position:relative}\n.steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font:600 15px/30px var(--display);text-align:center}\n.names{display:flex;flex-wrap:wrap;gap:8px}\n.names .code{font:500 13px/1 var(--mono)}\nfooter{border-top:1px solid var(--line);padding-block:28px 48px;color:var(--muted);font-size:14px}\n@media (prefers-reduced-motion:no-preference){nav.idx a{transition:background .15s}}\n</style>\n<svg width=\"0\" height=\"0\" style=\"position:absolute\" aria-hidden=\"true\"><defs>\n<symbol id=\"i-apple\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"14\" r=\"8\" fill=\"#d8261c\"/><path d=\"M12 6c0-3 2-4 4-4 0 3-2 4-4 4z\" fill=\"#3c8a2e\"/></symbol>\n<symbol id=\"i-log\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"8\" width=\"20\" height=\"9\" rx=\"4\" fill=\"#8a5a2b\"/><ellipse cx=\"20\" cy=\"12.5\" rx=\"2.5\" ry=\"4.5\" fill=\"#d9b27a\"/></symbol>\n<symbol id=\"i-ant\" viewBox=\"0 0 24 24\"><ellipse cx=\"6\" cy=\"14\" rx=\"4\" ry=\"3\" fill=\"#111\"/><ellipse cx=\"13\" cy=\"13\" rx=\"2.5\" ry=\"2\" fill=\"#111\"/><ellipse cx=\"18.5\" cy=\"11\" rx=\"3\" ry=\"2.5\" fill=\"#111\"/><path d=\"M5 17l-2 4M9 17l-1 5M14 15l1 6M18 14l3 5M20 9l2-4\" stroke=\"#111\" stroke-width=\"1.2\" fill=\"none\"/></symbol>\n<symbol id=\"i-swords\" viewBox=\"0 0 32 32\">\n<g stroke-linecap=\"round\"><line x1=\"5\" y1=\"5\" x2=\"17\" y2=\"17\" stroke=\"#000\" stroke-width=\"7.5\"/><line x1=\"15.5\" y1=\"22.5\" x2=\"22.5\" y2=\"15.5\" stroke=\"#000\" stroke-width=\"4.6\"/><line x1=\"20\" y1=\"20\" x2=\"25\" y2=\"25\" stroke=\"#000\" stroke-width=\"5\"/><circle cx=\"26.5\" cy=\"26.5\" r=\"3.6\" fill=\"#000\"/>\n<line x1=\"27\" y1=\"5\" x2=\"15\" y2=\"17\" stroke=\"#000\" stroke-width=\"7.5\"/><line x1=\"16.5\" y1=\"22.5\" x2=\"9.5\" y2=\"15.5\" stroke=\"#000\" stroke-width=\"4.6\"/><line x1=\"12\" y1=\"20\" x2=\"7\" y2=\"25\" stroke=\"#000\" stroke-width=\"5\"/><circle cx=\"5.5\" cy=\"26.5\" r=\"3.6\" fill=\"#000\"/>\n<line x1=\"5\" y1=\"5\" x2=\"17\" y2=\"17\" stroke=\"#e8262f\" stroke-width=\"4.5\"/><line x1=\"15.5\" y1=\"22.5\" x2=\"22.5\" y2=\"15.5\" stroke=\"#f0c64b\" stroke-width=\"2.2\"/><line x1=\"20\" y1=\"20\" x2=\"25\" y2=\"25\" stroke=\"#4a4a4a\" stroke-width=\"2.6\"/><circle cx=\"26.5\" cy=\"26.5\" r=\"2.2\" fill=\"#f0c64b\"/>\n<line x1=\"27\" y1=\"5\" x2=\"15\" y2=\"17\" stroke=\"#5594fa\" stroke-width=\"4.5\"/><line x1=\"16.5\" y1=\"22.5\" x2=\"9.5\" y2=\"15.5\" stroke=\"#f0c64b\" stroke-width=\"2.2\"/><line x1=\"12\" y1=\"20\" x2=\"7\" y2=\"25\" stroke=\"#4a4a4a\" stroke-width=\"2.6\"/><circle cx=\"5.5\" cy=\"26.5\" r=\"2.2\" fill=\"#f0c64b\"/></g></symbol>\n<symbol id=\"i-img\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M5 17l5-6 4 4 3-3 3 5z\" fill=\"currentColor\"/></symbol>\n<symbol id=\"i-link\" viewBox=\"0 0 24 24\"><path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/></symbol>\n<symbol id=\"i-person\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"8\" r=\"4\" fill=\"currentColor\"/><path d=\"M4 21c0-5 4-7 8-7s8 2 8 7z\" fill=\"currentColor\"/></symbol>\n<symbol id=\"i-group\" viewBox=\"0 0 24 24\"><circle cx=\"6\" cy=\"9\" r=\"3\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"7\" r=\"3.2\" fill=\"currentColor\"/><circle cx=\"18\" cy=\"9\" r=\"3\" fill=\"currentColor\"/><path d=\"M1 20c0-4 3-5.5 5-5.5s4 1.5 4 5.5zM9 20c0-4 2-6 3-6s5 2 5 6zM14 20c0-4 2-5.5 4-5.5s5 1.5 5 5.5z\" fill=\"currentColor\"/></symbol>\n<symbol id=\"i-bubble\" viewBox=\"0 0 24 24\"><path d=\"M4 5h16v11H11l-5 4v-4H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/></symbol>\n<symbol id=\"i-wrench\" viewBox=\"0 0 24 24\"><path d=\"M14 3a5 5 0 0 0-4 7L3 17l4 4 7-7a5 5 0 0 0 7-4l-3 3-3-1-1-3z\" fill=\"currentColor\"/></symbol>\n</defs></svg>\n<div class=\"wrap\">\n<header class=\"top\">\n  <h1>Boîte à outils Fourmizzz</h1>\n  <p class=\"intro\">Un seul script (version 1.18.1), seize modules à activer selon tes besoins. Cette page montre, module par module, ce qui apparaît dans le jeu une fois le script installé. Les maquettes utilisent des chiffres d'exemple.</p>\n  <div class=\"legend\"><span class=\"swatch\" aria-hidden=\"true\"></span><span>Les pointillés orange marquent ce que le script ajoute à l'écran.</span></div>\n  <nav class=\"idx\" aria-label=\"Modules\"><b style=\"flex-basis:100%;margin-top:6px\">Ressources et ponte</b><a href=\"#previsions\">Prévisions</a><a href=\"#ponte\">Pontes</a><a href=\"#tableau-bord\">Tableau de bord + horloge</a><b style=\"flex-basis:100%;margin-top:6px\">Espionnage</b><a href=\"#traceur\">Traceur</a><a href=\"#profiler\">Profiler</a><b style=\"flex-basis:100%;margin-top:6px\">Analyse et extraction</b><a href=\"#analyseur-chasse\">Analyseur de chasse</a><a href=\"#analyse-rc\">Analyse RC et bilan TdC</a><a href=\"#export-tdc\">Export des chasses</a><a href=\"#export\">Exporter armée</a><b style=\"flex-basis:100%;margin-top:6px\">Combat</b><a href=\"#arrivees\">Arrivées</a><a href=\"#replacer-armee\">Replacer l’armée</a><a href=\"#chasseurs\">Chasseurs</a><a href=\"#lanceur-chasses\">Lanceur de chasses</a><b style=\"flex-basis:100%;margin-top:6px\">Alliance et affichage</b><a href=\"#convois\">Tour convois</a><a href=\"#chaine-tdc\">Création chaîne TdC</a><a href=\"#sujets-membres\">Préparation de guerre</a><a href=\"#barre-outils\">Mise en forme</a><a href=\"#replier-colonies\">Replier les colonies</a><a href=\"#ajuster-tableau-membres\">Ajuster tableau membre</a><b style=\"flex-basis:100%;margin-top:6px\">Développement</b><a href=\"#inspecteur\">Inspecteur de page</a><a href=\"#scanner\">Scanner de style</a><b style=\"flex-basis:100%;margin-top:6px\">Réglages</b><a href=\"#menu\">Menu Outils</a></nav>\n</header>\n\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Ressources et ponte</h2><section class=\"mod\" id=\"previsions\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">PREVISIONS</span></div>\n    <h2>Prévisions de ressources</h2>\n    <p class=\"lead\">Te prévient avant la famine ou le débordement d'un entrepôt, calcule quand tu pourras payer une amélioration, et règle tes ouvrières sur tout le terrain de chasse. Au Laboratoire, un encadré compare aussi la rentabilité d’un niveau d’Armes ou de Bouclier avec la ponte.</p>\n    <p class=\"where\"><b>Où :</b> en-tête sur toutes les pages, puis Construction, Laboratoire et Ressources.</p>\n  </div>\n\n  <div class=\"shots\">\n    <figure><div class=\"hdr\" role=\"img\" aria-label=\"En-tête du jeu : +749 596 549 976 / jour\">\n<div class=\"hdr-t\">S1 darkfourmis</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-ant\"/></svg>1 891 215 247</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-apple\"/></svg>192 350 545 107 643</div>\n<div class=\"bar\"><i style=\"width:52%\"></i></div>\n<div class=\"hdr-b added \">+749 596 549 976 / jour</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-log\"/></svg>101 533 094 459 007</div>\n<div class=\"bar mat\"><i style=\"width:6%\"></i></div>\n</div><figcaption><b>En-tête, situation normale.</b> Le solde de nourriture par jour remplace l'ancien « Solde : … ». Survole-le pour le détail (récolte, champignonnière, armée, chasses de retour).</figcaption></figure>\n    <figure><div class=\"hdr\" role=\"img\" aria-label=\"En-tête du jeu : Famine dans 3 h 20\">\n<div class=\"hdr-t\">S1 darkfourmis</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-ant\"/></svg>1 891 215 247</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-apple\"/></svg>192 350 545 107 643</div>\n<div class=\"bar\"><i style=\"width:6%\"></i></div>\n<div class=\"hdr-b added danger\">Famine dans 3 h 20</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-log\"/></svg>101 533 094 459 007</div>\n<div class=\"bar mat\"><i style=\"width:6%\"></i></div>\n</div><figcaption><b>Famine proche.</b> Rouge sous 6 h, orange sous 24 h. Passe la souris dessus pour voir l'heure exacte.</figcaption></figure>\n    <figure><div class=\"hdr\" role=\"img\" aria-label=\"En-tête du jeu : Entrepôt plein dans 1 j 4 h\">\n<div class=\"hdr-t\">S1 darkfourmis</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-ant\"/></svg>1 891 215 247</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-apple\"/></svg>192 350 545 107 643</div>\n<div class=\"bar\"><i style=\"width:96%\"></i></div>\n<div class=\"hdr-b added warning\">Entrepôt plein dans 1 j 4 h</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-log\"/></svg>101 533 094 459 007</div>\n<div class=\"bar mat\"><i style=\"width:6%\"></i></div>\n</div><figcaption><b>Entrepôt plein.</b> Même alerte sous la jauge de matériaux. Il faut avoir ouvert Construction une fois pour que le script connaisse la capacité.</figcaption></figure>\n  </div>\n\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"amel\"><div>\n        <h4>Entrepôt de Nourriture</h4>\n        <p style=\"margin:0\">Capacité actuelle : 250 000 000 000</p>\n        <div class=\"cost\" style=\"margin-top:6px\"><span><svg class=\"ic\"><use href=\"#i-apple\"/></svg>180 000 000 000</span><span><svg class=\"ic\"><use href=\"#i-log\"/></svg>90 000 000 000</span></div>\n        <div class=\"soon added\">⏳ Disponible dans 2 h 15 (aujourd'hui 14 h 05) · manque 1 200 000 matériaux</div>\n      </div></div></div>\n      <figcaption><b>Construction et Laboratoire.</b> Sous chaque amélioration que tu ne peux pas encore payer, le script indique quand ce sera possible.</figcaption>\n    </figure>\n    <figure>\n      <div class=\"tablewrap\"><table class=\"ref\">\n        <tr><th>Message</th><th>Sens</th></tr>\n        <tr><td>⏳ Disponible dans …</td><td>Heure estimée d'après tes récoltes, la champignonnière et l'armée</td></tr>\n        <tr><td>Il manque X ouvrières</td><td>Le coût en ouvrières dépasse ce que tu possèdes</td></tr>\n        <tr><td>Entrepôt trop petit (capacité …)</td><td>Le coût dépasse la capacité de l'entrepôt</td></tr>\n        <tr><td>Jamais au rythme actuel</td><td>Ton solde ne permettra pas de payer</td></tr>\n      </table></div>\n      <figcaption>Les quatre messages possibles.</figcaption>\n    </figure>\n  </div>\n\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><h3>Récoltes</h3>\n        <p><b>51% du terrain est exploité</b> : 171 569 027 ouvrières travaillent sur 333 521 747cm²</p>\n        <div class=\"fields\"><label><svg class=\"ic\"><use href=\"#i-apple\"/></svg>Ouvrières nourriture <span class=\"val\">0</span></label>\n        <label><svg class=\"ic\"><use href=\"#i-log\"/></svg>Ouvrières matériaux <span class=\"val\">171 569 027</span></label><span class=\"btn\" style=\"justify-self:start\">Valider</span></div></div>\n      <figcaption><b>Avant.</b> Une partie du terrain reste inexploitée.</figcaption>\n    </figure>\n    <figure>\n      <div class=\"game\"><h3>Récoltes</h3>\n        <p><b>100% du terrain est exploité</b> : 333 521 747 ouvrières travaillent sur 333 521 747cm²</p>\n        <div class=\"fields\"><label><svg class=\"ic\"><use href=\"#i-apple\"/></svg>Ouvrières nourriture <span class=\"val\">0</span></label>\n        <label><svg class=\"ic\"><use href=\"#i-log\"/></svg>Ouvrières matériaux <span class=\"val added\">333521747</span></label><span class=\"btn\" style=\"justify-self:start\">Valider</span></div></div>\n      <figcaption><b>Après.</b> À l'ouverture de la page Ressources, le champ matériaux se remplit seul (sans espaces) ; il ne reste qu'à cliquer sur « Valider ».</figcaption>\n    </figure>\n  </div>\n\n  <ul class=\"notes\">\n    <li>Le nombre d'ouvrières en matériaux vaut la taille du terrain, moins les ouvrières en nourriture, sans dépasser les ouvrières que tu possèdes.</li>\n    <li>Les alertes de l'en-tête n'apparaissent que si l'événement tombe dans les 30 prochains jours. Sinon, c'est le solde par jour qui s'affiche.</li>\n    <li>Si le jeu affiche déjà une horloge dans le coût d'une amélioration, le script n'écrit que l'heure (« Disponible demain 08 h 30 ») sans le « dans … ».</li>\n    <li>La capacité des entrepôts est lue dans Construction et mise à jour à chaque visite de Construction ou de Laboratoire.</li>\n    <li>Le bandeau « Compte + » est décalé de 22 pixels pour ne plus cacher la ligne du terrain.</li>\n    <li>Réglage en haut du module : <code>DECALAGE_COMPTE_PLUS</code>.</li>\n  </ul>\n</section>\n<section class=\"mod\" id=\"ponte\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">PONTE</span></div><h2>Pontes</h2><p class=\"lead\">Te prévient de la fin de tes pontes et t’aide à les calculer.</p><p class=\"where\"><b>Où :</b> sous le bandeau et page de la Reine.</p></div><ul class=\"notes\"><li>Le décompte apparaît à moins de 48 h de la fin, puis « Pontes finies ! Relancer ».</li><li>L’heure de fin est relevée à chaque passage sur la page de la Reine.</li><li>Sur cette page, écris une durée (ex. « 1j 12h ») dans la case du temps : le nombre d’unités se remplit tout seul.</li></ul></section>\n<section class=\"mod\" id=\"tableau-bord\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">TABLEAU-BORD</span></div><h2>Tableau de bord + horloge</h2><p class=\"lead\">Affiche ce qui est en cours : ponte, construction, recherche, chasse, attaques et convois, avec le temps restant. Ajoute aussi une horloge HH:MM:SS réglable sous le bandeau.</p><p class=\"where\"><b>Où :</b> tableau de bord dans la boîte « Compte + » ; horloge sous le bandeau, à ras du cadre à droite. L’horloge et le tableau de bord partagent le même interrupteur dans Outils.</p><ul class=\"notes\"><li>L’engrenage de l’horloge permet de régler le décalage en millisecondes par pas de 100 ms, de saisir une valeur précise ou de remettre à zéro.</li><li>Tu peux masquer l’horloge depuis ses réglages ; elle disparaît alors complètement ; l’entrée « Horloge » du menu Fourmilière la fait revenir.</li></ul></div></section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Espionnage</h2><section class=\"mod\" id=\"traceur\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">TRACEUR</span></div><h2>Traceur</h2><p class=\"lead\">Suit les joueurs et les alliances à partir des exports officiels du jeu.</p><p class=\"where\"><b>Où :</b> menu Communauté, entrée « Traceur ».</p></div><ul class=\"notes\"><li><b>Mouvements</b> : variations de terrain et de trophées, filtrables par joueur et par alliance.</li><li><b>Vacances / bannis</b> : qui est en vacances ou banni, et les nouveaux bannis.</li><li><b>Alliance</b> : évolution d’une alliance dans le temps.</li><li>L’onglet Profiler est ajouté par le module du même nom.</li></ul></section>\n<section class=\"mod\" id=\"profiler\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">PROFILER</span></div><h2>Profiler</h2><p class=\"lead\">Saisis un pseudo puis « Analyser » : le script croise les données du Traceur et de la page ouverte pour dégager les habitudes d’un joueur, et prépare un texte à copier dans un sujet de guerre.</p><p class=\"where\"><b>Où :</b> menu Communauté, « Traceur », onglet Profiler.</p></div><ul class=\"notes\"><li>Les habitudes affichées sont des estimations : plus il y a de données, plus elles sont fiables.</li></ul></section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Analyse et extraction</h2>\n<section class=\"mod\" id=\"analyseur-chasse\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">ANALYSEUR-CHASSE</span></div>\n    <h2>Analyseur de chasse</h2>\n    <p class=\"lead\">Transforme tes rapports de chasse en bilan chiffré : pertes, XP, terrain conquis, nourriture, niveaux estimés d'armes et de bouclier.</p>\n    <p class=\"where\"><b>Où :</b> menu Alliance → « Analyse », onglet « Analyse de chasse », ou bouton 👁️ sur les messages « chasseuses ont conquis ». Le script ne fait aucune action de jeu.</p>\n  </div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"msgrow\"><span>Vos chasseuses ont conquis 4 120 000 cm²</span><span class=\"gold added\">👁️</span></div></div>\n      <figcaption><b>1. Le bouton.</b> Un clic ouvre le message, charge tous les « messages précédents » (une chasse par expédition) puis lance l'analyse.</figcaption>\n    </figure>\n    <figure>\n      <div class=\"panel\" role=\"img\" aria-label=\"Panneau d'analyse de chasse avec chiffres d'exemple\">\n        <div class=\"pt\">Analyse de chasse</div>\n        <div style=\"text-align:center;margin:4px 0\">Niveau TdP (Ponte + Couveuse + Solarium ; 0 = HB) <span class=\"num\">45</span><br><small>Ponte 20 + Couveuse 14 + Solarium 11 = 45</small></div>\n        <div class=\"bloc\"><b>3 chasse(s) analysée(s)</b><br>Niveaux estimés d'après les rapports : Armes <b>24</b>, Bouclier <b>31</b></div>\n        <div class=\"cards\">\n          <div><span>Fourmis envoyées</span><b>1 200 000</b></div><div><span>Fourmis perdues</span><b>38 400</b></div><div><span>Ennemis tués</span><b>2 950 000</b></div>\n          <div><span>Montées d'XP</span><b>61 200</b></div><div><span>Terrain conquis (cm²)</span><b>4 120 000</b></div><div><span>Nourriture</span><b>9 850 000</b></div><div><span>Temps de ponte perdu</span><b>2 j 3 h 12 min</b></div>\n        </div>\n        <table><tr><th>Évolution nette (HB)</th><th>Valeur</th></tr>\n        <tr><td>Vie</td><td><span class=\"neg\">−118 400</span></td></tr><tr><td>Attaque</td><td><span class=\"pos\">+52 300</span></td></tr><tr><td>Défense</td><td><span class=\"neg\">−9 800</span></td></tr></table>\n      </div>\n      <figcaption><b>2. Le panneau.</b> Bilan global, tableau d'évolution nette, tableau par unité (envoyées, perdues, après chasse), puis le détail de chaque chasse en dépliant sa ligne. Boutons : Modifier la saisie, Nouvelle analyse.</figcaption>\n    </figure>\n  </div>\n  <ul class=\"notes\">\n    <li>Le niveau TdP est la somme de la Technique de ponte (Laboratoire), de la Couveuse et du Solarium (Construction). Il est lu tout seul à la première ouverture du panneau ; « Relire mes niveaux » le met à jour, et tu peux aussi le saisir à la main.</li>\n    <li>Le temps de ponte perdu tient compte du TdP. Les niveaux d'armes et de bouclier sont estimés sur la chasse où tes pertes sont les plus lourdes.</li>\n    <li>Si le titre annonce plus d'expéditions que le texte n'en contient, un avertissement signale un bilan partiel.</li>\n    <li>Tu peux aussi coller un ou plusieurs rapports dans la zone de texte du panneau.</li>\n  </ul>\n</section>\n<section class=\"mod\" id=\"analyse-rc\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">ANALYSE-RC</span></div><h2>Analyse RC et bilan TdC</h2><p class=\"lead\">Analyse tes rapports de combat (RC) et fait le bilan des terrains de chasse (TdC) pris et perdus.</p><p class=\"where\"><b>Où :</b> menu Alliance → « Analyse ».</p></div><ul class=\"notes\"><li><b>Analyse RC</b> : colle un ou plusieurs rapports complets puis « Analyser le texte collé », ou utilise « Analyser la page » sur le forum et la messagerie.</li><li>Dans la messagerie, ouvre d’abord les conversations à analyser.</li><li>« Copier le bilan » prépare le texte à partager ; « ? Aide » explique les sigles et les niveaux estimés.</li><li>L’engrenage règle le niveau maximal recherché (55 par défaut). Une valeur élevée ralentit l’analyse.</li><li><b>Bilan TdC</b> (onglet disponible sur le forum) : terrain pris, perdu et bilan net du sujet ouvert. Décoche un post pour l’exclure.</li><li>Un post qui contient une conversation privée copiée est ignoré.</li></ul></section>\n<section class=\"mod\" id=\"export-tdc\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">EXPORT-TDC</span></div><h2>Export des chasses</h2><p class=\"lead\">Envoie les lignes RETOURS POSTES et HISTORIQUE vers ta feuille de calcul.</p><p class=\"where\"><b>Où :</b> sujet du forum d’alliance, bouton « Exporter chasses » à côté de « Répondre ».</p></div><ul class=\"notes\"><li>Au premier clic, saisis l’adresse Apps Script et la clé.</li><li>Maj+clic pour les changer (sur ordinateur).</li></ul></section>\n<section class=\"mod\" id=\"export\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">EXPORT-ARMEE</span></div><h2>Exporter armée</h2><p class=\"lead\">Prépare un texte prêt à coller avec ton armée par lieu, tes niveaux d’Armes et de Bouclier et les statistiques.</p><p class=\"where\"><b>Où :</b> page Armée, bouton « Exporter armée ».</p></div><ul class=\"notes\"><li>Clique sur « Copier » dans la fenêtre pour mettre le texte dans le presse-papiers.</li></ul></section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Combat</h2><section class=\"mod\" id=\"arrivees\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">ARRIVEES</span></div>\n    <h2>Arrivées et lieu des attaques</h2>\n    <p class=\"lead\">Ajoute à chaque attaque en cours le lieu visé et l'heure exacte d'arrivée, et à chaque chasse son heure de retour.</p>\n    <p class=\"where\"><b>Où :</b> partout où le jeu liste tes attaques et tes chasses en cours.</p>\n  </div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"chatline\"><span>Vous allez attaquer <b>marneus-calgar</b> (TRAK) dans 53 minutes 38 secondes - <u>Annuler</u>\n      <span class=\"added\" style=\"color:var(--g-brown);font-weight:700;font-size:.9em;padding:1px 3px\"> [Terrain de chasse] · arrive le 26 nov. à 10h53m38s (RC 10h54)</span></span></div></div>\n      <figcaption><b>Attaque.</b> Lieu visé, date d'arrivée à la seconde, et heure du rapport de combat (RC), qui tombe à la minute suivante. Un renfort affiche « arrivent ».</figcaption>\n    </figure>\n    <figure>\n      <div class=\"game\"><div class=\"chatline\"><span>Vos fourmis vont conquérir 4 120 000 cm² dans 3 h 41 min\n      <span class=\"added\" style=\"color:var(--g-brown);font-weight:700;font-size:.9em;padding:1px 3px\"> 13h41m22s · RC 13h42</span></span></div></div>\n      <figcaption><b>Chasse.</b> Heure de retour et heure du rapport.</figcaption>\n    </figure>\n  </div>\n  <ul class=\"notes\">\n    <li>Le lieu est mémorisé au moment où tu envoies l'attaque. Une attaque lancée avant l'installation ou depuis un autre appareil s'affiche sans lieu.</li>\n    <li>Les données sont gardées dans ton navigateur, séparément pour chaque joueur.</li>\n  </ul>\n</section>\n<section class=\"mod\" id=\"replacer-armee\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">REPLACER-ARMEE</span></div>\n    <h2>Replacer l'armée</h2>\n    <p class=\"lead\">Un clic pour remettre ton armée en « antisonde » : tout part en Loge, puis quelques unités de ta plus petite unité reviennent au Dôme et au Terrain de chasse.</p>\n    <p class=\"where\"><b>Où :</b> page Armée, juste sous le titre « Troupes en Garnison ». Ce module reprend la fonction « Replacer l'armée » d'Outiiil.</p>\n  </div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><h3 style=\"text-align:center;font-style:normal;color:var(--g-text)\">Troupes en Garnison</h3>\n        <div class=\"ctl added\" style=\"padding:4px\">Terrain <span class=\"num\">1</span> Dôme <span class=\"num\">10000000</span> <span class=\"btn\" style=\"background:#e8e8e8;color:#222;border-color:#0003\">Replacer l'armée</span></div>\n        <table class=\"army\"><tr><th></th><th>Terrain</th><th>Dôme</th><th>Loge</th></tr>\n        <tr class=\"on\"><td>JSN</td><td></td><td></td><td><b>20 000 000</b></td></tr></table></div>\n      <figcaption><b>Avant.</b> Toute l'armée est en Loge. Les deux champs donnent le nombre d'unités à laisser au Terrain et au Dôme.</figcaption>\n    </figure>\n    <figure>\n      <div class=\"game\"><h3 style=\"text-align:center;font-style:normal;color:var(--g-text)\">Troupes en Garnison</h3>\n        <div class=\"ctl\" style=\"padding:4px\">Terrain <span class=\"num\">1</span> Dôme <span class=\"num\">10000000</span> <span class=\"btn\" style=\"background:#e8e8e8;color:#222;border-color:#0003\">Replacer l'armée</span></div>\n        <table class=\"army\"><tr><th></th><th>Terrain</th><th>Dôme</th><th>Loge</th></tr>\n        <tr class=\"on\"><td>JSN</td><td><b class=\"added\">1</b></td><td><b class=\"added\">9 377 424</b></td><td><b>10 622 575</b></td></tr></table></div>\n      <figcaption><b>Après.</b> La page se recharge toute seule. Le Dôme reçoit un peu moins que demandé (entre 90 % et 100 %), ce qui évite un chiffre toujours identique.</figcaption>\n    </figure>\n  </div>\n  <ul class=\"notes\">\n    <li>Le script choisit lui-même l'unité : la plus petite que tu possèdes (par exemple la JSN).</li>\n    <li>Les deux champs sont mémorisés dans ton navigateur, par appareil. Au départ : 1 au Terrain, 0 au Dôme.</li>\n    <li>Si tu as moins d'unités que Terrain + Dôme, le script met 30 % de ton stock au Dôme et 1 au Terrain.</li>\n    <li>Si l'armée est déjà bien placée, le bouton le dit et n'envoie rien. Si le jeu refuse un déplacement, son message s'affiche à côté des champs et la page ne se recharge pas.</li>\n    <li>Réglages en haut du module : <code>DEFAUT_TERRAIN</code>, <code>DEFAUT_DOME</code> (valeurs de départ des champs) et <code>DEBUG</code> (true pour voir le détail des échanges avec le jeu).</li>\n  </ul>\n</section>\n<section class=\"mod\" id=\"chasseurs\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">CHASSEURS</span></div><h2>Chasseurs</h2><p class=\"lead\">Lit le sujet de la chaîne TdC et t’aide à flooder.</p><p class=\"where\"><b>Où :</b> menu Alliance → « Chasseurs », puis pages Armée et Attaquer.</p></div><ul class=\"notes\"><li><b>Page Membres</b> : en rouge les chasseurs rentrés de chasse, en vert ceux à flooder au-dessus de toi, numérotés dans l’ordre. Des icônes signalent qui est à portée.</li><li><b>Multiflood</b> : liste les cibles à portée, calcule les trajets selon ta vitesse d’attaque, puis envoie les attaques l’une après l’autre, avec pause, reprise et récapitulatif. Les rouges sont prioritaires : un vert qui te ferait grossir avant l’arrivée d’un rouge et réduirait le nombre de vagues possibles sur lui (ou l’annulerait) est décoché automatiquement, avec la raison affichée ; tu peux le recocher, et tes choix manuels ne sont jamais changés.</li><li>Le multiflood lit aussi tes troupes disponibles et tes attaques déjà en route : le nombre de vagues est un budget partagé entre toutes les cibles. Si les troupes ou la limite de vagues ne suffisent pas, un message rouge prévient que toutes les attaques ne seront pas envoyées, avec les cibles concernées.</li><li>Sur téléphone, le tableau des membres masque les colonnes Rang, Technologie et Fourmilière pour tenir dans l’écran.</li><li><b>Page Armée</b> : total des troupes et statistiques.</li><li><b>Page Attaquer</b> : « Lanceur de Flood » (quatre méthodes, antisonde), « Sonder » et « Synchroniser », qui attend le bon moment pour que l’arrivée tombe sur une minute pile.</li><li>Le multiflood, « Flooder », « Sonder » et « Synchroniser » envoient de vraies attaques.</li></ul></section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Alliance et affichage</h2><section class=\"mod\" id=\"lanceur-chasses\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">LANCEUR-CHASSES</span></div><h2>Lanceur de chasses</h2><p class=\"lead\"><b>En cours de construction.</b> Ce module n’est pas encore disponible.</p><p class=\"where\"><b>Où :</b> menu Outils → Combat (interrupteur déjà présent, sans effet pour l’instant).</p></div></section>\n<section class=\"mod\" id=\"convois\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">CONVOIS</span></div>\n<h2>Tour convois</h2>\n<p class=\"lead\">Tableau des livraisons construit à partir du sujet « T… → joueur » du forum d’alliance : construction, quantités à livrer et reçues, bouton d’envoi pour le joueur dont c’est le tour.</p>\n<p class=\"where\"><b>Où :</b> Fourmilière → Convois.</p>\n<p>Sous le tableau, un encadré placé au-dessus, <b>Convois pour évolutions annexes</b>, lit le sujet « Demande convois… » du forum : qui demande quelle construction, ce qui est déjà reçu, le reste à livrer, une barre d’avancement et le total restant. Les demandes terminées sont repliées. Le script déduit tout du texte des messages (« 71.6/164 », « Pavier reste 100T », « Befree fini »…) : le dernier message pris en compte est affiché sous chaque ligne pour vérifier.</p></div></section>\n<section class=\"mod\" id=\"chaine-tdc\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">CHAINE-TDC</span></div><h2>Création chaîne TdC</h2><p class=\"lead\">Met à jour le récapitulatif de la chaîne à partir des messages postés depuis le précédent, puis le publie en réponse au sujet.</p><p class=\"where\"><b>Où :</b> sur le serveur s1, ouvre le sujet de la chaîne : le bouton « Chaîne TdC » apparaît dans le menu Alliance.</p></div><ul class=\"notes\"><li>Le script passe par la page Membres pour lire les terrains de chasse, puis revient sur le sujet.</li><li>Une fenêtre résume les changements (lancements, retours, migrations, doublons, archives). <b>Après « OK », le message est publié</b> ; « Annuler » ne publie rien.</li><li>Le sujet doit contenir un récapitulatif avec les rubriques Chasseurs, Passeurs haut, Passeurs bas et « Floodez les personnes au-dessus de vous ».</li><li>Une chasse passe dans « Retours postés » quand son auteur l’annonce, ou quand sa date est passée et que son terrain dépasse 60 % de la quantité. Les retours de plus de 14 jours vont dans l’historique.</li><li>Une ligne de récapitulatif mal écrite arrête la mise à jour et s’affiche en erreur.</li></ul></section>\n<section class=\"mod\" id=\"sujets-membres\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">SUJETS-MEMBRES</span></div>\n    <h2>Préparation de guerre</h2>\n    <p class=\"lead\">Crée d'un coup un sujet de forum par membre de l'alliance, avec un modèle prêt à remplir.</p>\n    <p class=\"where\"><b>Où :</b> dans une section du forum où tu peux créer des sujets, à gauche de la bulle.</p>\n  </div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"forumbar\"><span class=\"added\" style=\"background:#fff\"><svg style=\"width:20px;height:20px\"><use href=\"#i-swords\"/></svg></span><span><svg><use href=\"#i-bubble\"/></svg></span><span>?</span><span><svg><use href=\"#i-wrench\"/></svg></span></div></div>\n      <figcaption><b>1. Le bouton aux épées croisées.</b> Il demande le tag de l'alliance (proposé d'après le titre de la page), lit sa liste de membres, puis propose :</figcaption>\n    </figure>\n    <figure>\n      <div class=\"dlg\" role=\"img\" aria-label=\"Fenêtre de confirmation avec la liste des sujets à créer\">12 membres trouvés pour \"TRAK\".<br>9 sujets à créer :<br><br>Alpha, Bravo, Charlie, Delta, Echo, Foxtrot, Golf, Hotel, India<br><br>Continuer ?<div class=\"ok\"><span>Annuler</span><span class=\"pri\">OK</span></div></div>\n      <div class=\"dlg\" role=\"img\" aria-label=\"Seconde fenêtre : autoriser la modification du premier message\" style=\"margin-top:12px\">Voulez-vous permettre à tous de modifier le premier message de chaque sujet créé ?<br><br>OK = Oui (coche la case)<br>Annuler = Non (laisse décoché)<div class=\"ok\"><span>Annuler</span><span class=\"pri\">OK</span></div></div>\n      <figcaption><b>2. Confirmations.</b> Une première fenêtre liste les sujets à créer (les membres qui ont déjà un sujet sont ignorés), une seconde demande si tout le monde peut modifier le premier message. Le bouton affiche l'avancement (4/9) pendant la création.</figcaption>\n    </figure>\n    <figure>\n      <div class=\"game\"><p style=\"margin:0 0 6px\"><b>Titre :</b> Alpha (OSD: / OSL: )</p>\n      <div class=\"out\" style=\"white-space:pre-line\">[player]Alpha[/player]\nOSD :\nOSL :\nTDP :\nArmes :\nBouclier :\nVA :\nVC :\nArmée :</div></div>\n      <figcaption><b>3. Le sujet créé.</b> Un titre et un premier message modèles, à compléter ensuite. À la fin, une fenêtre indique le nombre de sujets créés et la page se recharge. En cas d'erreur, la création s'arrête sur le membre concerné.</figcaption>\n    </figure>\n  </div>\n</section>\n<section class=\"mod\" id=\"barre-outils\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">BARRE-OUTILS</span></div>\n    <h2>Mise en forme des messages</h2>\n    <p class=\"lead\">Ajoute la barre de mise en forme du Compte+ au chat, aux nouveaux messages et aux réponses de la messagerie.</p>\n    <p class=\"where\"><b>Où :</b> chat d'alliance et général, nouveau message, réponse dans une conversation. La barre ne s'affiche pas si tu as déjà le Compte+ ou Outiiil.</p>\n  </div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"tb added\" style=\"padding:3px\"><span class=\"sw\" title=\"Couleur\"></span><label><input type=\"checkbox\" checked disabled> auto</label>\n<span class=\"tbtn\"><b>B</b></span><span class=\"tbtn\" style=\"font:italic 700 14px Georgia,serif\">I</span><span class=\"tbtn\" style=\"text-decoration:underline\">U</span>\n<span class=\"tbtn\"><svg><use href=\"#i-img\"/></svg></span><span class=\"tbtn\"><svg><use href=\"#i-link\"/></svg></span>\n<span class=\"tbtn\"><svg><use href=\"#i-person\"/></svg></span><span class=\"tbtn\"><svg><use href=\"#i-group\"/></svg></span>\n<span class=\"tbtn\">&#10077;</span><span class=\"tbtn\">&#8801;</span></div><div class=\"ta\">Rendez-vous ce soir à 21 h pour le TDC</div></div>\n      <figcaption><b>Chat d'alliance.</b> La case « auto » colorie chaque message envoyé avec la couleur choisie. La couleur est mémorisée.</figcaption>\n    </figure>\n    <figure>\n      <div class=\"game\"><div class=\"tb added\" style=\"padding:3px\"><span class=\"sw\" title=\"Couleur\"></span>\n<span class=\"tbtn\"><b>B</b></span><span class=\"tbtn\" style=\"font:italic 700 14px Georgia,serif\">I</span><span class=\"tbtn\" style=\"text-decoration:underline\">U</span>\n<span class=\"tbtn\"><svg><use href=\"#i-img\"/></svg></span><span class=\"tbtn\"><svg><use href=\"#i-link\"/></svg></span>\n<span class=\"tbtn\"><svg><use href=\"#i-person\"/></svg></span><span class=\"tbtn\"><svg><use href=\"#i-group\"/></svg></span>\n<span class=\"tbtn\">&#10077;</span><span class=\"tbtn\">&#8801;</span></div><div class=\"ta\">Bonjour, voici le rapport.</div></div>\n      <figcaption><b>Messagerie.</b> Sans « auto » : choisir une couleur entoure ta sélection (ou place le curseur entre les balises).</figcaption>\n    </figure>\n  </div>\n  <div class=\"tablewrap\"><table class=\"ref\">\n    <tr><th>Bouton</th><th>Insère</th></tr>\n    <tr><td>Gras / Italique / Souligné<br><span class=\"ex\">Ctrl+B / I / U</span></td><td><code>[b]</code> <code>[i]</code> <code>[u]</code></td></tr>\n    <tr><td>Image</td><td><code>[img]adresse[/img]</code></td></tr>\n    <tr><td>Lien</td><td><code>[url=adresse]texte[/url]</code></td></tr>\n    <tr><td>Pseudo / Alliance</td><td><code>[player]…[/player]</code> <code>[ally]…[/ally]</code></td></tr>\n    <tr><td>Citation / Centrer</td><td><code>[quote]…[/quote]</code> <code>[center]…[/center]</code></td></tr>\n    <tr><td>Couleur</td><td><code>[color=#cc0000]…[/color]</code></td></tr>\n  </table></div>\n<div class=\"shots\"><figure><div class=\"game\"><div class=\"forumbar\"><span class=\"gold\">Répondre</span><span class=\"gold added\">⬆ Premier post</span></div></div><figcaption><b>Premier post.</b> Dans un sujet du forum d’alliance, ce bouton à droite de « Répondre » remonte au premier message. Il reste disponible même avec le Compte+ ou Outiiil.</figcaption></figure></div></section>\n<section class=\"mod\" id=\"replier-colonies\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">REPLIER-COLONIES</span></div><h2>Replier les colonies</h2><p class=\"lead\">Sur le profil d’un joueur, cache la liste de ses colonies derrière un bouton.</p><p class=\"where\"><b>Où :</b> page Membre (profil), boîte « Informations », ligne « Colonies ».</p></div><ul class=\"notes\"><li>Le bouton « Afficher les N colonies » déplie la liste ; « Masquer les N colonies » la replie.</li><li>Réglage en haut du module : <code>SEUIL_COLONIES</code> (nombre minimal de colonies pour activer le repli).</li></ul></section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Développement</h2><section class=\"mod\" id=\"ajuster-tableau-membres\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">AJUSTER-TABLEAU-MEMBRES</span></div><h2>Ajuster tableau membre</h2><p class=\"lead\">Fait tenir le tableau des membres dans la largeur de l’écran du téléphone, sans masquer de colonne.</p><p class=\"where\"><b>Où :</b> menu Alliance → Membres, sur écran étroit.</p></div><ul class=\"notes\"><li>Réduit la taille du texte et les marges, puis rétrécit le tableau si besoin.</li><li>Sans effet sur ordinateur : seuls les écrans de 700 px de large ou moins sont concernés (une fenêtre d’ordinateur très étroite l’est aussi).</li><li>Sans effet sur la page Chasseurs, qui a son propre réglage (colonnes Rang, Technologie et Fourmilière masquées sur téléphone).</li><li>Désactive l’interrupteur pour retrouver l’affichage d’origine.</li></ul></section>\n<section class=\"mod\" id=\"inspecteur\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">INSPECTEUR</span></div><h2>Inspecteur de page</h2><p class=\"lead\">Copie les infos d’une page pour créer ou corriger un script : « Page », « Tout » ou « HTML » d’un élément. Désactivé par défaut.</p><p class=\"where\"><b>Où :</b> en bas à gauche de l’écran.</p></div><ul class=\"notes\"><li>Relis le texte copié avant de le partager : il peut contenir des données de ton compte.</li></ul></section><section class=\"mod\" id=\"scanner\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">SCANNER</span></div><h2>Scanner de style</h2><p class=\"lead\">Relève les couleurs, bordures, espacements et polices des pages du jeu, puis prépare un résumé et la charte graphique « Outil SFNL ». Désactivé par défaut.</p><p class=\"where\"><b>Où :</b> bouton 🎨 en bas à droite de l’écran.</p></div><ul class=\"notes\"><li>Chaque page visitée est relevée toute seule (Alliance, Membre, Armée…) : le résumé s’enrichit au fil de tes visites.</li><li>« Résumé lisible » et « Copier Résumé » donnent le texte à envoyer ; « Générer Charte » produit le code de la charte ; « Vider » efface les relevés.</li></ul></section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Réglages</h2><section class=\"mod\" id=\"menu\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">MENU</span></div><h2>Menu Outils</h2><p class=\"lead\">Active ou désactive chaque module, affiche la version et cette aide.</p><p class=\"where\"><b>Où :</b> icône « Outils » du bandeau.</p></div><ul class=\"notes\"><li>Recharge la page après avoir coché ou décoché un module.</li><li>« Vérifier » compare avec la version sur GitHub ; « Mettre à jour » la télécharge (avec le Loader).</li><li>Le bouton ⓘ affiche la description d’un module.</li><li>« Tout activer / Tout désactiver » agit sur tous les modules sauf ceux de « Développement ».</li>\n<li>Les outils sont affichés sur deux colonnes, y compris sur téléphone ; ⓘ affiche la description.</li>\n</ul></section>\n<section class=\"mod\" id=\"mise-en-route\"><div class=\"mod-top\"><h2>Mise en route</h2></div><ol class=\"steps\"><li>Installe le script <b>Fourmizzz - Boîte à outils</b> dans Tampermonkey ou Userscripts.</li><li><b>Désactive les anciens scripts séparés</b> (Prévisions, Arrivées, Barre d’outils, Analyseur de chasse, Sujets par membre, Premier post, Chaîne TdC, Analyse (RC et Bilan TdC), Outils unifiés, Tableau de Bord, Profiler). Sinon tout s’affiche en double.</li><li>Recharge le jeu. Pour une correction ou un ajout, cite le nom du module.</li></ol></section>\n<footer>Maquettes illustratives : les écrans réels du jeu peuvent différer légèrement.</footer>\n</div>\n\n</body></html>";
+  const DOC_AIDE = "<!doctype html><html><head><meta charset=utf8><meta name=viewport content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>\n\n<title>Boîte à outils Fourmizzz</title>\n<meta name=\"claude:viewport-fit-sides\" content=\"cover\">\n\n\n<style>\n:root{\n  --bg:#efeee5; --surface:#fbfaf3; --fg:#25251c; --muted:#62614d; --line:#d6d4c0;\n  --accent:#4d5a26; --accent-ink:#ffffff; --chip:#e4e3d0;\n  --g-parch:#d5c18b; --g-parch-edge:#8e7a3c; --g-text:#1b1608; --g-olive:#4a4d3b; --g-olive-dk:#34362a;\n  --g-light:#ecead2; --g-red:#b5341c; --g-added:#e8830c; --g-brown:#7a3b00; --g-blue:#3b82f6;\n  --g-danger:#ff6a57; --g-warn:#ffb347; --g-pos:#1e5c12; --g-neg:#9c0f20;\n  --display:\"Space Grotesk\",\"Helvetica Neue\",Arial,sans-serif; --text:\"Inter\",system-ui,-apple-system,\"Segoe UI\",sans-serif; --mono:\"IBM Plex Mono\",ui-monospace,Menlo,Consolas,monospace;\n}\n@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"]){\n  --bg:#161711; --surface:#20211a; --fg:#ecebdc; --muted:#a9a892; --line:#383a2c; --accent:#b4c76a; --accent-ink:#1a1d0c; --chip:#2c2e22; color-scheme:dark}}\n:root[data-theme=\"dark\"]{\n  --bg:#161711; --surface:#20211a; --fg:#ecebdc; --muted:#a9a892; --line:#383a2c; --accent:#b4c76a; --accent-ink:#1a1d0c; --chip:#2c2e22; color-scheme:dark}\n*{box-sizing:border-box}\nbody{background:var(--bg);color:var(--fg);font:16px/1.6 var(--text);margin:0;\n  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}\n.wrap{max-width:960px;margin:0 auto}\nheader.top{padding-block:44px 28px;display:grid;gap:16px}\nh1{font:600 clamp(30px,7vw,48px)/1.08 var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}\n.intro{max-width:62ch;color:var(--muted);margin:0}\n.legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px;color:var(--muted)}\n.swatch{width:46px;height:18px;border:2px dashed var(--g-added);border-radius:4px;background:var(--surface)}\nnav.idx{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}\nnav.idx a{font:500 13px/1 var(--mono);text-decoration:none;color:var(--fg);background:var(--chip);padding:9px 12px;border-radius:6px;letter-spacing:.02em}\nnav.idx a:hover,nav.idx a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}\nsection.mod{border-top:1px solid var(--line);padding-block:40px;display:grid;gap:22px}\n.mod-top{display:grid;gap:10px}\n.mod-label{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font:500 13px/1 var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}\n.code{background:var(--accent);color:var(--accent-ink);padding:6px 9px;border-radius:5px;letter-spacing:.06em}\nh2{font:600 clamp(22px,4.6vw,30px)/1.15 var(--display);margin:0;text-wrap:balance}\n.lead{margin:0;max-width:64ch}\n.where{font-size:14px;color:var(--muted);margin:0}\n.where b{color:var(--fg);font-weight:600}\n.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:22px 20px;align-items:start}\n.shots.one{grid-template-columns:minmax(0,560px)}\nfigure{margin:0;display:grid;gap:9px;min-width:0}\nfigcaption{font-size:14px;color:var(--muted);max-width:52ch}\nfigcaption b{color:var(--fg);font-weight:600}\n.notes{margin:0;padding:0;list-style:none;display:grid;gap:8px;max-width:66ch}\n.notes li{padding-left:18px;position:relative;font-size:15px}\n.notes li::before{content:\"\";position:absolute;left:2px;top:.68em;width:7px;height:7px;border-radius:50%;background:var(--accent)}\ncode,.mono{font-family:var(--mono);font-size:.88em}\ncode{background:var(--chip);padding:2px 5px;border-radius:4px}\n.tablewrap{overflow-x:auto;max-width:100%}\ntable.ref{border-collapse:collapse;width:100%;font-size:14px;min-width:300px}\ntable.ref th,table.ref td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}\ntable.ref th{font:600 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}\n\n/* ---- maquettes : couleurs du jeu, identiques en clair et en sombre ---- */\n.game{background:var(--g-parch);color:var(--g-text);font:14px/1.45 Arial,Helvetica,sans-serif;padding:14px;border:1px solid var(--g-parch-edge);border-radius:8px;min-width:0}\n.game h3{font:700 italic 17px/1.2 Arial,sans-serif;color:var(--g-red);margin:0 0 6px}\n.game p{margin:0 0 8px}\n.added{outline:2px dashed var(--g-added);outline-offset:2px;border-radius:3px}\n.ex{font:500 11px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}\nsvg.ic{width:1.2em;height:1.2em;vertical-align:-.2em;flex:none}\n.hdr{background:var(--g-olive);color:var(--g-light);border-radius:8px;width:100%;max-width:290px;padding:0 0 12px;font:14px/1.3 Arial,sans-serif;box-shadow:0 2px 6px #0004;overflow:hidden}\n.hdr-t{background:var(--g-olive-dk);text-align:center;padding:7px 8px;font-size:17px;letter-spacing:.02em;margin-bottom:8px}\n.hdr-r{display:flex;align-items:center;gap:8px;padding:2px 14px}\n.hdr-r svg{width:26px;height:26px}\n.bar{height:6px;background:#2f3126;margin:2px 14px 4px;border-radius:2px}\n.bar i{display:block;height:100%;background:#c9473a;border-radius:2px}\n.bar.mat i{background:#b5651d}\n.hdr-b{margin:3px 14px 5px;font-size:12px;display:inline-block;padding:1px 3px;color:var(--g-light)}\n.hdr-b.danger{color:var(--g-danger);font-weight:700}\n.hdr-b.warning{color:var(--g-warn);font-weight:700}\n.amel{display:grid;gap:8px}\n.amel h4{margin:0 0 4px;font:700 15px/1.2 Arial,sans-serif}\n.amel .soon{color:var(--g-brown);font-weight:700;font-size:.9em;margin:6px 0 0;display:inline-block;padding:2px 3px}\n.cost{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}\n.cost span{display:inline-flex;align-items:center;gap:5px}\n.fields{background:#d9c78f;border:2px solid #b19a4b;padding:10px;display:grid;gap:8px;max-width:330px}\n.fields label{display:flex;align-items:center;gap:6px;font-size:13px}\n.fields .val{margin-left:auto;background:#fff;border-radius:6px;padding:3px 8px;min-width:104px;font-size:12px;text-align:left}\n.btn{display:inline-block;background:var(--g-blue);color:#fff;border-radius:999px;padding:4px 14px;font-size:13px;border:1px solid #fff9}\n.chatline{display:grid;gap:10px;font-size:14px}\n.tb{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-bottom:6px}\n.tb .sw{width:24px;height:22px;border-radius:3px;border:1px solid #0003;background:#cc0000}\n.tb .tbtn{min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;color:#30200d;font:700 14px Arial,sans-serif;padding:0 3px}\n.tb .tbtn svg{width:16px;height:16px}\n.tb .tbtn:nth-child(n){background:#0000000d}\n.tb label{font:12px Arial,sans-serif;color:#30200d;margin:0 4px;display:inline-flex;align-items:center;gap:3px}\n.ta{background:#fffbe9;border:1px solid var(--g-parch-edge);border-radius:4px;padding:8px;min-height:54px;font-size:14px}\n.out{font:12px/1.5 var(--mono);background:#0000001a;border-radius:4px;padding:7px 9px;word-break:break-all;color:var(--g-text)}\n.gold{display:inline-block;background:linear-gradient(180deg,#f5d99b,#c99b4e);color:#38240e;border:1px solid #88602c;border-radius:8px;padding:3px 10px;font:600 12px Arial,sans-serif}\n.msgrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}\n.panel{background:radial-gradient(ellipse at top,#ead4a0,transparent 80%),linear-gradient(145deg,#dfc28a,#bc9455);border:2px solid #88602c;border-radius:14px;padding:10px;color:#38240e;font:13px/1.4 Arial,sans-serif;min-width:0}\n.panel .pt{background:linear-gradient(180deg,#f4d58b,#d6a54b 48%,#b78330);border:1px solid #88602c;border-radius:30px;padding:6px 14px;text-align:center;font-weight:700;text-transform:uppercase;font-size:13px;margin-bottom:8px}\n.panel .bloc{background:#d3ac65;border-left:4px solid #69a849;border-radius:8px;padding:7px 9px;margin:6px 0}\n.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}\n.cards div{background:linear-gradient(150deg,#f3dba3,#d3ac65);border:1px solid #b89a5e;border-radius:8px;padding:6px 3px;text-align:center;display:grid;gap:2px;font-size:11px}\n.cards b{font-size:13px;overflow-wrap:anywhere}\n.panel table{width:100%;border-collapse:collapse;font-size:12px}\n.panel th,.panel td{border-bottom:1px solid #88602c;padding:4px 5px;text-align:right}\n.panel th:first-child,.panel td:first-child{text-align:left}\n.pos,.neg{display:inline-block;padding:1px 6px;border-radius:6px;background:#fff4d9;font-weight:700}\n.pos{color:var(--g-pos)}.neg{color:var(--g-neg)}\n.forumbar{display:flex;align-items:center;justify-content:flex-end;gap:5px;color:#30200d}\n.forumbar span{border:1px solid #30200d;padding:3px;display:inline-flex;min-width:26px;height:26px;align-items:center;justify-content:center;font-weight:700}\n.forumbar svg{width:18px;height:18px}\n.dlg{background:#f4f4f4;color:#111;border-radius:12px;padding:14px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 20px #0005;max-width:360px}\n.dlg .ok{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}\n.dlg .ok span{padding:4px 12px;border-radius:6px;background:#e1e1e1}\n.dlg .ok span.pri{background:var(--g-blue);color:#fff}\n.num{display:inline-block;background:#fff;color:#111;border-radius:6px;padding:2px 8px;min-width:64px;text-align:right;font-size:12px}\n.ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 8px;margin-bottom:10px;font-size:15px}\n.army{width:100%;border-collapse:collapse;font-size:13px;text-align:center}\n.army th{background:#c4ae6c;padding:5px 4px;font-weight:700}\n.army td{padding:4px}\n.army td:first-child{text-align:left;padding-left:8px;font-weight:700}\n.army tr.on td{background:#c9b574}\n.army td b{font-variant-numeric:tabular-nums}\n.stack{display:grid;gap:14px;min-width:0}\n.steps{display:grid;gap:14px;counter-reset:s;margin:0;padding:0;list-style:none;max-width:66ch}\n.steps li{counter-increment:s;padding-left:42px;position:relative}\n.steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font:600 15px/30px var(--display);text-align:center}\n.names{display:flex;flex-wrap:wrap;gap:8px}\n.names .code{font:500 13px/1 var(--mono)}\nfooter{border-top:1px solid var(--line);padding-block:28px 48px;color:var(--muted);font-size:14px}\n@media (prefers-reduced-motion:no-preference){nav.idx a{transition:background .15s}}\n</style>\n<svg width=\"0\" height=\"0\" style=\"position:absolute\" aria-hidden=\"true\"><defs>\n<symbol id=\"i-apple\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"14\" r=\"8\" fill=\"#d8261c\"/><path d=\"M12 6c0-3 2-4 4-4 0 3-2 4-4 4z\" fill=\"#3c8a2e\"/></symbol>\n<symbol id=\"i-log\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"8\" width=\"20\" height=\"9\" rx=\"4\" fill=\"#8a5a2b\"/><ellipse cx=\"20\" cy=\"12.5\" rx=\"2.5\" ry=\"4.5\" fill=\"#d9b27a\"/></symbol>\n<symbol id=\"i-ant\" viewBox=\"0 0 24 24\"><ellipse cx=\"6\" cy=\"14\" rx=\"4\" ry=\"3\" fill=\"#111\"/><ellipse cx=\"13\" cy=\"13\" rx=\"2.5\" ry=\"2\" fill=\"#111\"/><ellipse cx=\"18.5\" cy=\"11\" rx=\"3\" ry=\"2.5\" fill=\"#111\"/><path d=\"M5 17l-2 4M9 17l-1 5M14 15l1 6M18 14l3 5M20 9l2-4\" stroke=\"#111\" stroke-width=\"1.2\" fill=\"none\"/></symbol>\n<symbol id=\"i-swords\" viewBox=\"0 0 32 32\">\n<g stroke-linecap=\"round\"><line x1=\"5\" y1=\"5\" x2=\"17\" y2=\"17\" stroke=\"#000\" stroke-width=\"7.5\"/><line x1=\"15.5\" y1=\"22.5\" x2=\"22.5\" y2=\"15.5\" stroke=\"#000\" stroke-width=\"4.6\"/><line x1=\"20\" y1=\"20\" x2=\"25\" y2=\"25\" stroke=\"#000\" stroke-width=\"5\"/><circle cx=\"26.5\" cy=\"26.5\" r=\"3.6\" fill=\"#000\"/>\n<line x1=\"27\" y1=\"5\" x2=\"15\" y2=\"17\" stroke=\"#000\" stroke-width=\"7.5\"/><line x1=\"16.5\" y1=\"22.5\" x2=\"9.5\" y2=\"15.5\" stroke=\"#000\" stroke-width=\"4.6\"/><line x1=\"12\" y1=\"20\" x2=\"7\" y2=\"25\" stroke=\"#000\" stroke-width=\"5\"/><circle cx=\"5.5\" cy=\"26.5\" r=\"3.6\" fill=\"#000\"/>\n<line x1=\"5\" y1=\"5\" x2=\"17\" y2=\"17\" stroke=\"#e8262f\" stroke-width=\"4.5\"/><line x1=\"15.5\" y1=\"22.5\" x2=\"22.5\" y2=\"15.5\" stroke=\"#f0c64b\" stroke-width=\"2.2\"/><line x1=\"20\" y1=\"20\" x2=\"25\" y2=\"25\" stroke=\"#4a4a4a\" stroke-width=\"2.6\"/><circle cx=\"26.5\" cy=\"26.5\" r=\"2.2\" fill=\"#f0c64b\"/>\n<line x1=\"27\" y1=\"5\" x2=\"15\" y2=\"17\" stroke=\"#5594fa\" stroke-width=\"4.5\"/><line x1=\"16.5\" y1=\"22.5\" x2=\"9.5\" y2=\"15.5\" stroke=\"#f0c64b\" stroke-width=\"2.2\"/><line x1=\"12\" y1=\"20\" x2=\"7\" y2=\"25\" stroke=\"#4a4a4a\" stroke-width=\"2.6\"/><circle cx=\"5.5\" cy=\"26.5\" r=\"2.2\" fill=\"#f0c64b\"/></g></symbol>\n<symbol id=\"i-img\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M5 17l5-6 4 4 3-3 3 5z\" fill=\"currentColor\"/></symbol>\n<symbol id=\"i-link\" viewBox=\"0 0 24 24\"><path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/></symbol>\n<symbol id=\"i-person\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"8\" r=\"4\" fill=\"currentColor\"/><path d=\"M4 21c0-5 4-7 8-7s8 2 8 7z\" fill=\"currentColor\"/></symbol>\n<symbol id=\"i-group\" viewBox=\"0 0 24 24\"><circle cx=\"6\" cy=\"9\" r=\"3\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"7\" r=\"3.2\" fill=\"currentColor\"/><circle cx=\"18\" cy=\"9\" r=\"3\" fill=\"currentColor\"/><path d=\"M1 20c0-4 3-5.5 5-5.5s4 1.5 4 5.5zM9 20c0-4 2-6 3-6s5 2 5 6zM14 20c0-4 2-5.5 4-5.5s5 1.5 5 5.5z\" fill=\"currentColor\"/></symbol>\n<symbol id=\"i-bubble\" viewBox=\"0 0 24 24\"><path d=\"M4 5h16v11H11l-5 4v-4H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/></symbol>\n<symbol id=\"i-wrench\" viewBox=\"0 0 24 24\"><path d=\"M14 3a5 5 0 0 0-4 7L3 17l4 4 7-7a5 5 0 0 0 7-4l-3 3-3-1-1-3z\" fill=\"currentColor\"/></symbol>\n</defs></svg>\n<div class=\"wrap\">\n<header class=\"top\">\n  <h1>Boîte à outils Fourmizzz</h1>\n  <p class=\"intro\">Un seul script (version 1.18.1), seize modules à activer selon tes besoins. Cette page montre, module par module, ce qui apparaît dans le jeu une fois le script installé. Les maquettes utilisent des chiffres d'exemple.</p>\n  <div class=\"legend\"><span class=\"swatch\" aria-hidden=\"true\"></span><span>Les pointillés orange marquent ce que le script ajoute à l'écran.</span></div>\n  <nav class=\"idx\" aria-label=\"Modules\"><b style=\"flex-basis:100%;margin-top:6px\">Ressources et ponte</b><a href=\"#previsions\">Prévisions</a><a href=\"#ponte\">Pontes</a><a href=\"#tableau-bord\">Tableau de bord + horloge</a><b style=\"flex-basis:100%;margin-top:6px\">Espionnage</b><a href=\"#traceur\">Traceur</a><a href=\"#profiler\">Profiler</a><b style=\"flex-basis:100%;margin-top:6px\">Analyse et extraction</b><a href=\"#analyseur-chasse\">Analyseur de chasse</a><a href=\"#analyse-rc\">Analyse RC et bilan TdC</a><a href=\"#export-tdc\">Export des chasses</a><a href=\"#export\">Exporter armée</a><b style=\"flex-basis:100%;margin-top:6px\">Combat</b><a href=\"#arrivees\">Arrivées</a><a href=\"#replacer-armee\">Replacer l’armée</a><a href=\"#chasseurs\">Chasseurs</a><a href=\"#lanceur-chasses\">Lanceur de chasses</a><a href=\"#simulateur\">Simulateur</a><b style=\"flex-basis:100%;margin-top:6px\">Alliance et affichage</b><a href=\"#convois\">Tour convois</a><a href=\"#chaine-tdc\">Création chaîne TdC</a><a href=\"#sujets-membres\">Préparation de guerre</a><a href=\"#barre-outils\">Mise en forme</a><a href=\"#replier-colonies\">Replier les colonies</a><a href=\"#ajuster-tableau-membres\">Ajuster tableau membre</a><b style=\"flex-basis:100%;margin-top:6px\">Développement</b><a href=\"#inspecteur\">Inspecteur de page</a><a href=\"#scanner\">Scanner de style</a><b style=\"flex-basis:100%;margin-top:6px\">Réglages</b><a href=\"#menu\">Menu Outils</a></nav>\n</header>\n\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Ressources et ponte</h2><section class=\"mod\" id=\"previsions\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">PREVISIONS</span></div>\n    <h2>Prévisions de ressources</h2>\n    <p class=\"lead\">Te prévient avant la famine ou le débordement d'un entrepôt, calcule quand tu pourras payer une amélioration, et règle tes ouvrières sur tout le terrain de chasse. Au Laboratoire, un encadré compare aussi la rentabilité d’un niveau d’Armes ou de Bouclier avec la ponte.</p>\n    <p class=\"where\"><b>Où :</b> en-tête sur toutes les pages, puis Construction, Laboratoire et Ressources.</p>\n  </div>\n\n  <div class=\"shots\">\n    <figure><div class=\"hdr\" role=\"img\" aria-label=\"En-tête du jeu : +749 596 549 976 / jour\">\n<div class=\"hdr-t\">S1 darkfourmis</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-ant\"/></svg>1 891 215 247</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-apple\"/></svg>192 350 545 107 643</div>\n<div class=\"bar\"><i style=\"width:52%\"></i></div>\n<div class=\"hdr-b added \">+749 596 549 976 / jour</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-log\"/></svg>101 533 094 459 007</div>\n<div class=\"bar mat\"><i style=\"width:6%\"></i></div>\n</div><figcaption><b>En-tête, situation normale.</b> Le solde de nourriture par jour remplace l'ancien « Solde : … ». Survole-le pour le détail (récolte, champignonnière, armée, chasses de retour).</figcaption></figure>\n    <figure><div class=\"hdr\" role=\"img\" aria-label=\"En-tête du jeu : Famine dans 3 h 20\">\n<div class=\"hdr-t\">S1 darkfourmis</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-ant\"/></svg>1 891 215 247</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-apple\"/></svg>192 350 545 107 643</div>\n<div class=\"bar\"><i style=\"width:6%\"></i></div>\n<div class=\"hdr-b added danger\">Famine dans 3 h 20</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-log\"/></svg>101 533 094 459 007</div>\n<div class=\"bar mat\"><i style=\"width:6%\"></i></div>\n</div><figcaption><b>Famine proche.</b> Rouge sous 6 h, orange sous 24 h. Passe la souris dessus pour voir l'heure exacte.</figcaption></figure>\n    <figure><div class=\"hdr\" role=\"img\" aria-label=\"En-tête du jeu : Entrepôt plein dans 1 j 4 h\">\n<div class=\"hdr-t\">S1 darkfourmis</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-ant\"/></svg>1 891 215 247</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-apple\"/></svg>192 350 545 107 643</div>\n<div class=\"bar\"><i style=\"width:96%\"></i></div>\n<div class=\"hdr-b added warning\">Entrepôt plein dans 1 j 4 h</div>\n<div class=\"hdr-r\"><svg class=\"ic\"><use href=\"#i-log\"/></svg>101 533 094 459 007</div>\n<div class=\"bar mat\"><i style=\"width:6%\"></i></div>\n</div><figcaption><b>Entrepôt plein.</b> Même alerte sous la jauge de matériaux. Il faut avoir ouvert Construction une fois pour que le script connaisse la capacité.</figcaption></figure>\n  </div>\n\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"amel\"><div>\n        <h4>Entrepôt de Nourriture</h4>\n        <p style=\"margin:0\">Capacité actuelle : 250 000 000 000</p>\n        <div class=\"cost\" style=\"margin-top:6px\"><span><svg class=\"ic\"><use href=\"#i-apple\"/></svg>180 000 000 000</span><span><svg class=\"ic\"><use href=\"#i-log\"/></svg>90 000 000 000</span></div>\n        <div class=\"soon added\">⏳ Disponible dans 2 h 15 (aujourd'hui 14 h 05) · manque 1 200 000 matériaux</div>\n      </div></div></div>\n      <figcaption><b>Construction et Laboratoire.</b> Sous chaque amélioration que tu ne peux pas encore payer, le script indique quand ce sera possible.</figcaption>\n    </figure>\n    <figure>\n      <div class=\"tablewrap\"><table class=\"ref\">\n        <tr><th>Message</th><th>Sens</th></tr>\n        <tr><td>⏳ Disponible dans …</td><td>Heure estimée d'après tes récoltes, la champignonnière et l'armée</td></tr>\n        <tr><td>Il manque X ouvrières</td><td>Le coût en ouvrières dépasse ce que tu possèdes</td></tr>\n        <tr><td>Entrepôt trop petit (capacité …)</td><td>Le coût dépasse la capacité de l'entrepôt</td></tr>\n        <tr><td>Jamais au rythme actuel</td><td>Ton solde ne permettra pas de payer</td></tr>\n      </table></div>\n      <figcaption>Les quatre messages possibles.</figcaption>\n    </figure>\n  </div>\n\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><h3>Récoltes</h3>\n        <p><b>51% du terrain est exploité</b> : 171 569 027 ouvrières travaillent sur 333 521 747cm²</p>\n        <div class=\"fields\"><label><svg class=\"ic\"><use href=\"#i-apple\"/></svg>Ouvrières nourriture <span class=\"val\">0</span></label>\n        <label><svg class=\"ic\"><use href=\"#i-log\"/></svg>Ouvrières matériaux <span class=\"val\">171 569 027</span></label><span class=\"btn\" style=\"justify-self:start\">Valider</span></div></div>\n      <figcaption><b>Avant.</b> Une partie du terrain reste inexploitée.</figcaption>\n    </figure>\n    <figure>\n      <div class=\"game\"><h3>Récoltes</h3>\n        <p><b>100% du terrain est exploité</b> : 333 521 747 ouvrières travaillent sur 333 521 747cm²</p>\n        <div class=\"fields\"><label><svg class=\"ic\"><use href=\"#i-apple\"/></svg>Ouvrières nourriture <span class=\"val\">0</span></label>\n        <label><svg class=\"ic\"><use href=\"#i-log\"/></svg>Ouvrières matériaux <span class=\"val added\">333521747</span></label><span class=\"btn\" style=\"justify-self:start\">Valider</span></div></div>\n      <figcaption><b>Après.</b> À l'ouverture de la page Ressources, le champ matériaux se remplit seul (sans espaces) ; il ne reste qu'à cliquer sur « Valider ».</figcaption>\n    </figure>\n  </div>\n\n  <ul class=\"notes\">\n    <li>Le nombre d'ouvrières en matériaux vaut la taille du terrain, moins les ouvrières en nourriture, sans dépasser les ouvrières que tu possèdes.</li>\n    <li>Les alertes de l'en-tête n'apparaissent que si l'événement tombe dans les 30 prochains jours. Sinon, c'est le solde par jour qui s'affiche.</li>\n    <li>Si le jeu affiche déjà une horloge dans le coût d'une amélioration, le script n'écrit que l'heure (« Disponible demain 08 h 30 ») sans le « dans … ».</li>\n    <li>La capacité des entrepôts est lue dans Construction et mise à jour à chaque visite de Construction ou de Laboratoire.</li>\n    <li>Le bandeau « Compte + » est décalé de 22 pixels pour ne plus cacher la ligne du terrain.</li>\n    <li>Réglage en haut du module : <code>DECALAGE_COMPTE_PLUS</code>.</li>\n  </ul>\n</section>\n<section class=\"mod\" id=\"ponte\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">PONTE</span></div><h2>Pontes</h2><p class=\"lead\">Te prévient de la fin de tes pontes et t’aide à les calculer.</p><p class=\"where\"><b>Où :</b> sous le bandeau et page de la Reine.</p></div><ul class=\"notes\"><li>Le décompte apparaît à moins de 48 h de la fin, puis « Pontes finies ! Relancer ».</li><li>L’heure de fin est relevée à chaque passage sur la page de la Reine.</li><li>Sur cette page, écris une durée (ex. « 1j 12h ») dans la case du temps : le nombre d’unités se remplit tout seul.</li></ul></section>\n<section class=\"mod\" id=\"tableau-bord\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">TABLEAU-BORD</span></div><h2>Tableau de bord + horloge</h2><p class=\"lead\">Affiche ce qui est en cours : ponte, construction, recherche, chasse, attaques et convois, avec le temps restant. Ajoute aussi une horloge HH:MM:SS réglable sous le bandeau.</p><p class=\"where\"><b>Où :</b> tableau de bord dans la boîte « Compte + » ; horloge sous le bandeau, à ras du cadre à droite. L’horloge et le tableau de bord partagent le même interrupteur dans Outils.</p><ul class=\"notes\"><li>L’engrenage de l’horloge permet de régler le décalage en millisecondes par pas de 100 ms, de saisir une valeur précise ou de remettre à zéro.</li><li>Tu peux masquer l’horloge depuis ses réglages ; elle disparaît alors complètement ; l’entrée « Horloge » du menu Fourmilière la fait revenir.</li></ul></div></section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Espionnage</h2><section class=\"mod\" id=\"traceur\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">TRACEUR</span></div><h2>Traceur</h2><p class=\"lead\">Suit les joueurs et les alliances à partir des exports officiels du jeu.</p><p class=\"where\"><b>Où :</b> menu Communauté, entrée « Traceur ».</p></div><ul class=\"notes\"><li><b>Mouvements</b> : variations de terrain et de trophées, filtrables par joueur et par alliance.</li><li><b>Vacances / bannis</b> : qui est en vacances ou banni, et les nouveaux bannis.</li><li><b>Alliance</b> : évolution d’une alliance dans le temps.</li><li>L’onglet Profiler est ajouté par le module du même nom.</li></ul></section>\n<section class=\"mod\" id=\"profiler\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">PROFILER</span></div><h2>Profiler</h2><p class=\"lead\">Saisis un pseudo puis « Analyser » : le script croise les données du Traceur et de la page ouverte pour dégager les habitudes d’un joueur, et prépare un texte à copier dans un sujet de guerre.</p><p class=\"where\"><b>Où :</b> menu Communauté, « Traceur », onglet Profiler.</p></div><ul class=\"notes\"><li>Les habitudes affichées sont des estimations : plus il y a de données, plus elles sont fiables.</li></ul></section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Analyse et extraction</h2>\n<section class=\"mod\" id=\"analyseur-chasse\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">ANALYSEUR-CHASSE</span></div>\n    <h2>Analyseur de chasse</h2>\n    <p class=\"lead\">Transforme tes rapports de chasse en bilan chiffré : pertes, XP, terrain conquis, nourriture, niveaux estimés d'armes et de bouclier.</p>\n    <p class=\"where\"><b>Où :</b> menu Alliance → « Analyse », onglet « Analyse de chasse », ou bouton 👁️ sur les messages « chasseuses ont conquis ». Le script ne fait aucune action de jeu.</p>\n  </div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"msgrow\"><span>Vos chasseuses ont conquis 4 120 000 cm²</span><span class=\"gold added\">👁️</span></div></div>\n      <figcaption><b>1. Le bouton.</b> Un clic ouvre le message, charge tous les « messages précédents » (une chasse par expédition) puis lance l'analyse.</figcaption>\n    </figure>\n    <figure>\n      <div class=\"panel\" role=\"img\" aria-label=\"Panneau d'analyse de chasse avec chiffres d'exemple\">\n        <div class=\"pt\">Analyse de chasse</div>\n        <div style=\"text-align:center;margin:4px 0\">Niveau TdP (Ponte + Couveuse + Solarium ; 0 = HB) <span class=\"num\">45</span><br><small>Ponte 20 + Couveuse 14 + Solarium 11 = 45</small></div>\n        <div class=\"bloc\"><b>3 chasse(s) analysée(s)</b><br>Niveaux estimés d'après les rapports : Armes <b>24</b>, Bouclier <b>31</b></div>\n        <div class=\"cards\">\n          <div><span>Fourmis envoyées</span><b>1 200 000</b></div><div><span>Fourmis perdues</span><b>38 400</b></div><div><span>Ennemis tués</span><b>2 950 000</b></div>\n          <div><span>Montées d'XP</span><b>61 200</b></div><div><span>Terrain conquis (cm²)</span><b>4 120 000</b></div><div><span>Nourriture</span><b>9 850 000</b></div><div><span>Temps de ponte perdu</span><b>2 j 3 h 12 min</b></div>\n        </div>\n        <table><tr><th>Évolution nette (HB)</th><th>Valeur</th></tr>\n        <tr><td>Vie</td><td><span class=\"neg\">−118 400</span></td></tr><tr><td>Attaque</td><td><span class=\"pos\">+52 300</span></td></tr><tr><td>Défense</td><td><span class=\"neg\">−9 800</span></td></tr></table>\n      </div>\n      <figcaption><b>2. Le panneau.</b> Bilan global, tableau d'évolution nette, tableau par unité (envoyées, perdues, après chasse), puis le détail de chaque chasse en dépliant sa ligne. Boutons : Modifier la saisie, Nouvelle analyse.</figcaption>\n    </figure>\n  </div>\n  <ul class=\"notes\">\n    <li>Le niveau TdP est la somme de la Technique de ponte (Laboratoire), de la Couveuse et du Solarium (Construction). Il est lu tout seul à la première ouverture du panneau ; « Relire mes niveaux » le met à jour, et tu peux aussi le saisir à la main.</li>\n    <li>Le temps de ponte perdu tient compte du TdP. Les niveaux d'armes et de bouclier sont estimés sur la chasse où tes pertes sont les plus lourdes.</li>\n    <li>Si le titre annonce plus d'expéditions que le texte n'en contient, un avertissement signale un bilan partiel.</li>\n    <li>Tu peux aussi coller un ou plusieurs rapports dans la zone de texte du panneau.</li>\n  </ul>\n</section>\n<section class=\"mod\" id=\"analyse-rc\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">ANALYSE-RC</span></div><h2>Analyse RC et bilan TdC</h2><p class=\"lead\">Analyse tes rapports de combat (RC) et fait le bilan des terrains de chasse (TdC) pris et perdus.</p><p class=\"where\"><b>Où :</b> menu Alliance → « Analyse ».</p></div><ul class=\"notes\"><li><b>Analyse RC</b> : colle un ou plusieurs rapports complets puis « Analyser le texte collé », ou utilise « Analyser la page » sur le forum et la messagerie.</li><li>Dans la messagerie, ouvre d’abord les conversations à analyser.</li><li>« Copier le bilan » prépare le texte à partager ; « ? Aide » explique les sigles et les niveaux estimés.</li><li>L’engrenage règle le niveau maximal recherché (55 par défaut). Une valeur élevée ralentit l’analyse.</li><li><b>Bilan TdC</b> (onglet disponible sur le forum) : terrain pris, perdu et bilan net du sujet ouvert. Décoche un post pour l’exclure.</li><li>Un post qui contient une conversation privée copiée est ignoré.</li></ul></section>\n<section class=\"mod\" id=\"export-tdc\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">EXPORT-TDC</span></div><h2>Export des chasses</h2><p class=\"lead\">Envoie les lignes RETOURS POSTES et HISTORIQUE vers ta feuille de calcul.</p><p class=\"where\"><b>Où :</b> sujet du forum d’alliance, bouton « Exporter chasses » à côté de « Répondre ».</p></div><ul class=\"notes\"><li>Au premier clic, saisis l’adresse Apps Script et la clé.</li><li>Maj+clic pour les changer (sur ordinateur).</li></ul></section>\n<section class=\"mod\" id=\"export\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">EXPORT-ARMEE</span></div><h2>Exporter armée</h2><p class=\"lead\">Prépare un texte prêt à coller avec ton armée par lieu, tes niveaux d’Armes et de Bouclier et les statistiques.</p><p class=\"where\"><b>Où :</b> page Armée, bouton « Exporter armée ».</p></div><ul class=\"notes\"><li>Clique sur « Copier » dans la fenêtre pour mettre le texte dans le presse-papiers.</li></ul></section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Combat</h2><section class=\"mod\" id=\"arrivees\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">ARRIVEES</span></div>\n    <h2>Arrivées et lieu des attaques</h2>\n    <p class=\"lead\">Ajoute à chaque attaque en cours le lieu visé et l'heure exacte d'arrivée, et à chaque chasse son heure de retour.</p>\n    <p class=\"where\"><b>Où :</b> partout où le jeu liste tes attaques et tes chasses en cours.</p>\n  </div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"chatline\"><span>Vous allez attaquer <b>marneus-calgar</b> (TRAK) dans 53 minutes 38 secondes - <u>Annuler</u>\n      <span class=\"added\" style=\"color:var(--g-brown);font-weight:700;font-size:.9em;padding:1px 3px\"> [Terrain de chasse] · arrive le 26 nov. à 10h53m38s (RC 10h54)</span></span></div></div>\n      <figcaption><b>Attaque.</b> Lieu visé, date d'arrivée à la seconde, et heure du rapport de combat (RC), qui tombe à la minute suivante. Un renfort affiche « arrivent ».</figcaption>\n    </figure>\n    <figure>\n      <div class=\"game\"><div class=\"chatline\"><span>Vos fourmis vont conquérir 4 120 000 cm² dans 3 h 41 min\n      <span class=\"added\" style=\"color:var(--g-brown);font-weight:700;font-size:.9em;padding:1px 3px\"> 13h41m22s · RC 13h42</span></span></div></div>\n      <figcaption><b>Chasse.</b> Heure de retour et heure du rapport.</figcaption>\n    </figure>\n  </div>\n  <ul class=\"notes\">\n    <li>Le lieu est mémorisé au moment où tu envoies l'attaque. Une attaque lancée avant l'installation ou depuis un autre appareil s'affiche sans lieu.</li>\n    <li>Les données sont gardées dans ton navigateur, séparément pour chaque joueur.</li>\n  </ul>\n</section>\n<section class=\"mod\" id=\"replacer-armee\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">REPLACER-ARMEE</span></div>\n    <h2>Replacer l'armée</h2>\n    <p class=\"lead\">Un clic pour remettre ton armée en « antisonde » : tout part en Loge, puis quelques unités de ta plus petite unité reviennent au Dôme et au Terrain de chasse.</p>\n    <p class=\"where\"><b>Où :</b> page Armée, juste sous le titre « Troupes en Garnison ». Ce module reprend la fonction « Replacer l'armée » d'Outiiil.</p>\n  </div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><h3 style=\"text-align:center;font-style:normal;color:var(--g-text)\">Troupes en Garnison</h3>\n        <div class=\"ctl added\" style=\"padding:4px\">Terrain <span class=\"num\">1</span> Dôme <span class=\"num\">10000000</span> <span class=\"btn\" style=\"background:#e8e8e8;color:#222;border-color:#0003\">Replacer l'armée</span></div>\n        <table class=\"army\"><tr><th></th><th>Terrain</th><th>Dôme</th><th>Loge</th></tr>\n        <tr class=\"on\"><td>JSN</td><td></td><td></td><td><b>20 000 000</b></td></tr></table></div>\n      <figcaption><b>Avant.</b> Toute l'armée est en Loge. Les deux champs donnent le nombre d'unités à laisser au Terrain et au Dôme.</figcaption>\n    </figure>\n    <figure>\n      <div class=\"game\"><h3 style=\"text-align:center;font-style:normal;color:var(--g-text)\">Troupes en Garnison</h3>\n        <div class=\"ctl\" style=\"padding:4px\">Terrain <span class=\"num\">1</span> Dôme <span class=\"num\">10000000</span> <span class=\"btn\" style=\"background:#e8e8e8;color:#222;border-color:#0003\">Replacer l'armée</span></div>\n        <table class=\"army\"><tr><th></th><th>Terrain</th><th>Dôme</th><th>Loge</th></tr>\n        <tr class=\"on\"><td>JSN</td><td><b class=\"added\">1</b></td><td><b class=\"added\">9 377 424</b></td><td><b>10 622 575</b></td></tr></table></div>\n      <figcaption><b>Après.</b> La page se recharge toute seule. Le Dôme reçoit un peu moins que demandé (entre 90 % et 100 %), ce qui évite un chiffre toujours identique.</figcaption>\n    </figure>\n  </div>\n  <ul class=\"notes\">\n    <li>Le script choisit lui-même l'unité : la plus petite que tu possèdes (par exemple la JSN).</li>\n    <li>Les deux champs sont mémorisés dans ton navigateur, par appareil. Au départ : 1 au Terrain, 0 au Dôme.</li>\n    <li>Si tu as moins d'unités que Terrain + Dôme, le script met 30 % de ton stock au Dôme et 1 au Terrain.</li>\n    <li>Si l'armée est déjà bien placée, le bouton le dit et n'envoie rien. Si le jeu refuse un déplacement, son message s'affiche à côté des champs et la page ne se recharge pas.</li>\n    <li>Réglages en haut du module : <code>DEFAUT_TERRAIN</code>, <code>DEFAUT_DOME</code> (valeurs de départ des champs) et <code>DEBUG</code> (true pour voir le détail des échanges avec le jeu).</li>\n  </ul>\n</section>\n<section class=\"mod\" id=\"chasseurs\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">CHASSEURS</span></div><h2>Chasseurs</h2><p class=\"lead\">Lit le sujet de la chaîne TdC et t’aide à flooder.</p><p class=\"where\"><b>Où :</b> menu Alliance → « Chasseurs », puis pages Armée et Attaquer.</p></div><ul class=\"notes\"><li><b>Page Membres</b> : en rouge les chasseurs rentrés de chasse, en vert ceux à flooder au-dessus de toi, numérotés dans l’ordre. Des icônes signalent qui est à portée.</li><li><b>Multiflood</b> : liste les cibles à portée, calcule les trajets selon ta vitesse d’attaque, puis envoie les attaques l’une après l’autre, avec pause, reprise et récapitulatif. Les rouges sont prioritaires : un vert qui te ferait grossir avant l’arrivée d’un rouge et réduirait le nombre de vagues possibles sur lui (ou l’annulerait) est décoché automatiquement, avec la raison affichée ; tu peux le recocher, et tes choix manuels ne sont jamais changés.</li><li>Le multiflood lit aussi tes troupes disponibles et tes attaques déjà en route : le nombre de vagues est un budget partagé entre toutes les cibles. Si les troupes ou la limite de vagues ne suffisent pas, un message rouge prévient que toutes les attaques ne seront pas envoyées, avec les cibles concernées.</li><li>Sur téléphone, le tableau des membres masque les colonnes Rang, Technologie et Fourmilière pour tenir dans l’écran.</li><li><b>Page Armée</b> : total des troupes et statistiques.</li><li><b>Page Attaquer</b> : « Lanceur de Flood » (quatre méthodes, antisonde), « Sonder » et « Synchroniser », qui attend le bon moment pour que l’arrivée tombe sur une minute pile.</li><li>Le multiflood, « Flooder », « Sonder » et « Synchroniser » envoient de vraies attaques.</li></ul></section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Alliance et affichage</h2><section class=\"mod\" id=\"lanceur-chasses\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">LANCEUR-CHASSES</span></div><h2>Lanceur de chasses</h2><p class=\"lead\">Calcule la répartition de ton armée puis envoie les chasses une à une, après confirmation. Le bouton Arrêter stoppe avant la chasse suivante. Vérifie le tableau avant d’envoyer.</p><p class=\"where\"><b>Où :</b> page Ressources (serveur s1).</p></div></section>\n<section class=\"mod\" id=\"simulateur\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">SIMULATEUR</span></div><h2>Simulateur</h2><p class=\"lead\">Onglet Combat : deux armées, Armes, Bouclier et lieu (sans XP). Onglet Chasse : répartition, pertes et réplique estimées. Rien n’est envoyé.</p><p class=\"where\"><b>Où :</b> menu Alliance → Simulateur.</p></div></section>\n<section class=\"mod\" id=\"convois\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">CONVOIS</span></div>\n<h2>Tour convois</h2>\n<p class=\"lead\">Tableau des livraisons construit à partir du sujet « T… → joueur » du forum d’alliance : construction, quantités à livrer et reçues, bouton d’envoi pour le joueur dont c’est le tour.</p>\n<p class=\"where\"><b>Où :</b> Fourmilière → Convois.</p>\n<p>Sous le tableau, un encadré placé au-dessus, <b>Convois pour évolutions annexes</b>, lit le sujet « Demande convois… » du forum : qui demande quelle construction, ce qui est déjà reçu, le reste à livrer, une barre d’avancement et le total restant. Les demandes terminées sont repliées. Le script déduit tout du texte des messages (« 71.6/164 », « Pavier reste 100T », « Befree fini »…) : le dernier message pris en compte est affiché sous chaque ligne pour vérifier.</p></div></section>\n<section class=\"mod\" id=\"chaine-tdc\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">CHAINE-TDC</span></div><h2>Création chaîne TdC</h2><p class=\"lead\">Met à jour le récapitulatif de la chaîne à partir des messages postés depuis le précédent, puis le publie en réponse au sujet.</p><p class=\"where\"><b>Où :</b> sur le serveur s1, ouvre le sujet de la chaîne : le bouton « Chaîne TdC » apparaît dans le menu Alliance.</p></div><ul class=\"notes\"><li>Le script passe par la page Membres pour lire les terrains de chasse, puis revient sur le sujet.</li><li>Une fenêtre résume les changements (lancements, retours, migrations, doublons, archives). <b>Après « OK », le message est publié</b> ; « Annuler » ne publie rien.</li><li>Le sujet doit contenir un récapitulatif avec les rubriques Chasseurs, Passeurs haut, Passeurs bas et « Floodez les personnes au-dessus de vous ».</li><li>Une chasse passe dans « Retours postés » quand son auteur l’annonce, ou quand sa date est passée et que son terrain dépasse 60 % de la quantité. Les retours de plus de 14 jours vont dans l’historique.</li><li>Une ligne de récapitulatif mal écrite arrête la mise à jour et s’affiche en erreur.</li></ul></section>\n<section class=\"mod\" id=\"sujets-membres\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">SUJETS-MEMBRES</span></div>\n    <h2>Préparation de guerre</h2>\n    <p class=\"lead\">Crée d'un coup un sujet de forum par membre de l'alliance, avec un modèle prêt à remplir.</p>\n    <p class=\"where\"><b>Où :</b> dans une section du forum où tu peux créer des sujets, à gauche de la bulle.</p>\n  </div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"forumbar\"><span class=\"added\" style=\"background:#fff\"><svg style=\"width:20px;height:20px\"><use href=\"#i-swords\"/></svg></span><span><svg><use href=\"#i-bubble\"/></svg></span><span>?</span><span><svg><use href=\"#i-wrench\"/></svg></span></div></div>\n      <figcaption><b>1. Le bouton aux épées croisées.</b> Il demande le tag de l'alliance (proposé d'après le titre de la page), lit sa liste de membres, puis propose :</figcaption>\n    </figure>\n    <figure>\n      <div class=\"dlg\" role=\"img\" aria-label=\"Fenêtre de confirmation avec la liste des sujets à créer\">12 membres trouvés pour \"TRAK\".<br>9 sujets à créer :<br><br>Alpha, Bravo, Charlie, Delta, Echo, Foxtrot, Golf, Hotel, India<br><br>Continuer ?<div class=\"ok\"><span>Annuler</span><span class=\"pri\">OK</span></div></div>\n      <div class=\"dlg\" role=\"img\" aria-label=\"Seconde fenêtre : autoriser la modification du premier message\" style=\"margin-top:12px\">Voulez-vous permettre à tous de modifier le premier message de chaque sujet créé ?<br><br>OK = Oui (coche la case)<br>Annuler = Non (laisse décoché)<div class=\"ok\"><span>Annuler</span><span class=\"pri\">OK</span></div></div>\n      <figcaption><b>2. Confirmations.</b> Une première fenêtre liste les sujets à créer (les membres qui ont déjà un sujet sont ignorés), une seconde demande si tout le monde peut modifier le premier message. Le bouton affiche l'avancement (4/9) pendant la création.</figcaption>\n    </figure>\n    <figure>\n      <div class=\"game\"><p style=\"margin:0 0 6px\"><b>Titre :</b> Alpha (OSD: / OSL: )</p>\n      <div class=\"out\" style=\"white-space:pre-line\">[player]Alpha[/player]\nOSD :\nOSL :\nTDP :\nArmes :\nBouclier :\nVA :\nVC :\nArmée :</div></div>\n      <figcaption><b>3. Le sujet créé.</b> Un titre et un premier message modèles, à compléter ensuite. À la fin, une fenêtre indique le nombre de sujets créés et la page se recharge. En cas d'erreur, la création s'arrête sur le membre concerné.</figcaption>\n    </figure>\n  </div>\n</section>\n<section class=\"mod\" id=\"barre-outils\">\n  <div class=\"mod-top\">\n    <div class=\"mod-label\"><span class=\"code\">BARRE-OUTILS</span></div>\n    <h2>Mise en forme des messages</h2>\n    <p class=\"lead\">Ajoute la barre de mise en forme du Compte+ au chat, aux nouveaux messages et aux réponses de la messagerie.</p>\n    <p class=\"where\"><b>Où :</b> chat d'alliance et général, nouveau message, réponse dans une conversation. La barre ne s'affiche pas si tu as déjà le Compte+ ou Outiiil.</p>\n  </div>\n  <div class=\"shots\">\n    <figure>\n      <div class=\"game\"><div class=\"tb added\" style=\"padding:3px\"><span class=\"sw\" title=\"Couleur\"></span><label><input type=\"checkbox\" checked disabled> auto</label>\n<span class=\"tbtn\"><b>B</b></span><span class=\"tbtn\" style=\"font:italic 700 14px Georgia,serif\">I</span><span class=\"tbtn\" style=\"text-decoration:underline\">U</span>\n<span class=\"tbtn\"><svg><use href=\"#i-img\"/></svg></span><span class=\"tbtn\"><svg><use href=\"#i-link\"/></svg></span>\n<span class=\"tbtn\"><svg><use href=\"#i-person\"/></svg></span><span class=\"tbtn\"><svg><use href=\"#i-group\"/></svg></span>\n<span class=\"tbtn\">&#10077;</span><span class=\"tbtn\">&#8801;</span></div><div class=\"ta\">Rendez-vous ce soir à 21 h pour le TDC</div></div>\n      <figcaption><b>Chat d'alliance.</b> La case « auto » colorie chaque message envoyé avec la couleur choisie. La couleur est mémorisée.</figcaption>\n    </figure>\n    <figure>\n      <div class=\"game\"><div class=\"tb added\" style=\"padding:3px\"><span class=\"sw\" title=\"Couleur\"></span>\n<span class=\"tbtn\"><b>B</b></span><span class=\"tbtn\" style=\"font:italic 700 14px Georgia,serif\">I</span><span class=\"tbtn\" style=\"text-decoration:underline\">U</span>\n<span class=\"tbtn\"><svg><use href=\"#i-img\"/></svg></span><span class=\"tbtn\"><svg><use href=\"#i-link\"/></svg></span>\n<span class=\"tbtn\"><svg><use href=\"#i-person\"/></svg></span><span class=\"tbtn\"><svg><use href=\"#i-group\"/></svg></span>\n<span class=\"tbtn\">&#10077;</span><span class=\"tbtn\">&#8801;</span></div><div class=\"ta\">Bonjour, voici le rapport.</div></div>\n      <figcaption><b>Messagerie.</b> Sans « auto » : choisir une couleur entoure ta sélection (ou place le curseur entre les balises).</figcaption>\n    </figure>\n  </div>\n  <div class=\"tablewrap\"><table class=\"ref\">\n    <tr><th>Bouton</th><th>Insère</th></tr>\n    <tr><td>Gras / Italique / Souligné<br><span class=\"ex\">Ctrl+B / I / U</span></td><td><code>[b]</code> <code>[i]</code> <code>[u]</code></td></tr>\n    <tr><td>Image</td><td><code>[img]adresse[/img]</code></td></tr>\n    <tr><td>Lien</td><td><code>[url=adresse]texte[/url]</code></td></tr>\n    <tr><td>Pseudo / Alliance</td><td><code>[player]…[/player]</code> <code>[ally]…[/ally]</code></td></tr>\n    <tr><td>Citation / Centrer</td><td><code>[quote]…[/quote]</code> <code>[center]…[/center]</code></td></tr>\n    <tr><td>Couleur</td><td><code>[color=#cc0000]…[/color]</code></td></tr>\n  </table></div>\n<div class=\"shots\"><figure><div class=\"game\"><div class=\"forumbar\"><span class=\"gold\">Répondre</span><span class=\"gold added\">⬆ Premier post</span></div></div><figcaption><b>Premier post.</b> Dans un sujet du forum d’alliance, ce bouton à droite de « Répondre » remonte au premier message. Il reste disponible même avec le Compte+ ou Outiiil.</figcaption></figure></div></section>\n<section class=\"mod\" id=\"replier-colonies\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">REPLIER-COLONIES</span></div><h2>Replier les colonies</h2><p class=\"lead\">Sur le profil d’un joueur, cache la liste de ses colonies derrière un bouton.</p><p class=\"where\"><b>Où :</b> page Membre (profil), boîte « Informations », ligne « Colonies ».</p></div><ul class=\"notes\"><li>Le bouton « Afficher les N colonies » déplie la liste ; « Masquer les N colonies » la replie.</li><li>Réglage en haut du module : <code>SEUIL_COLONIES</code> (nombre minimal de colonies pour activer le repli).</li></ul></section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Développement</h2><section class=\"mod\" id=\"ajuster-tableau-membres\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">AJUSTER-TABLEAU-MEMBRES</span></div><h2>Ajuster tableau membre</h2><p class=\"lead\">Fait tenir le tableau des membres dans la largeur de l’écran du téléphone, sans masquer de colonne.</p><p class=\"where\"><b>Où :</b> menu Alliance → Membres, sur écran étroit.</p></div><ul class=\"notes\"><li>Réduit la taille du texte et les marges, puis rétrécit le tableau si besoin.</li><li>Sans effet sur ordinateur : seuls les écrans de 700 px de large ou moins sont concernés (une fenêtre d’ordinateur très étroite l’est aussi).</li><li>Sans effet sur la page Chasseurs, qui a son propre réglage (colonnes Rang, Technologie et Fourmilière masquées sur téléphone).</li><li>Désactive l’interrupteur pour retrouver l’affichage d’origine.</li></ul></section>\n<section class=\"mod\" id=\"inspecteur\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">INSPECTEUR</span></div><h2>Inspecteur de page</h2><p class=\"lead\">Copie les infos d’une page pour créer ou corriger un script : « Page », « Tout » ou « HTML » d’un élément. Désactivé par défaut.</p><p class=\"where\"><b>Où :</b> en bas à gauche de l’écran.</p></div><ul class=\"notes\"><li>Relis le texte copié avant de le partager : il peut contenir des données de ton compte.</li></ul></section><section class=\"mod\" id=\"scanner\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">SCANNER</span></div><h2>Scanner de style</h2><p class=\"lead\">Relève les couleurs, bordures, espacements et polices des pages du jeu, puis prépare un résumé et la charte graphique « Outil SFNL ». Désactivé par défaut.</p><p class=\"where\"><b>Où :</b> bouton 🎨 en bas à droite de l’écran.</p></div><ul class=\"notes\"><li>Chaque page visitée est relevée toute seule (Alliance, Membre, Armée…) : le résumé s’enrichit au fil de tes visites.</li><li>« Résumé lisible » et « Copier Résumé » donnent le texte à envoyer ; « Générer Charte » produit le code de la charte ; « Vider » efface les relevés.</li></ul></section>\n<h2 style=\"margin:28px 0 8px;border-bottom:2px solid var(--accent)\">Réglages</h2><section class=\"mod\" id=\"menu\"><div class=\"mod-top\"><div class=\"mod-label\"><span class=\"code\">MENU</span></div><h2>Menu Outils</h2><p class=\"lead\">Active ou désactive chaque module, affiche la version et cette aide.</p><p class=\"where\"><b>Où :</b> icône « Outils » du bandeau.</p></div><ul class=\"notes\"><li>Recharge la page après avoir coché ou décoché un module.</li><li>« Vérifier » compare avec la version sur GitHub ; « Mettre à jour » la télécharge (avec le Loader).</li><li>Le bouton ⓘ affiche la description d’un module.</li><li>« Tout activer / Tout désactiver » agit sur tous les modules sauf ceux de « Développement ».</li>\n<li>Les outils sont affichés sur deux colonnes, y compris sur téléphone ; ⓘ affiche la description.</li>\n</ul></section>\n<section class=\"mod\" id=\"mise-en-route\"><div class=\"mod-top\"><h2>Mise en route</h2></div><ol class=\"steps\"><li>Installe le script <b>Fourmizzz - Boîte à outils</b> dans Tampermonkey ou Userscripts.</li><li><b>Désactive les anciens scripts séparés</b> (Prévisions, Arrivées, Barre d’outils, Analyseur de chasse, Sujets par membre, Premier post, Chaîne TdC, Analyse (RC et Bilan TdC), Outils unifiés, Tableau de Bord, Profiler). Sinon tout s’affiche en double.</li><li>Recharge le jeu. Pour une correction ou un ajout, cite le nom du module.</li></ol></section>\n<footer>Maquettes illustratives : les écrans réels du jeu peuvent différer légèrement.</footer>\n</div>\n\n</body></html>";
 
   function ouvrir() {
     if (!hote) construire();
